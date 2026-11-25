@@ -1,5 +1,5 @@
 import type { PreparedImage } from '@mathtwin/reader';
-import type { Box, VietOcrConfig } from './types.js';
+import type { Box, RotatedTextLine, VietOcrConfig } from './types.js';
 
 export function validateImage(image: PreparedImage): void {
   if (!Number.isSafeInteger(image.width) || !Number.isSafeInteger(image.height) || image.width < 1 || image.height < 1
@@ -44,4 +44,33 @@ export function lineSize(box: Box, config: VietOcrConfig): { width: number; heig
 }
 export function normalizedBox(box: Box, image: PreparedImage): Box {
   return box.map((value, i) => Math.max(0, Math.min(1000, Math.round(value / (i % 2 === 0 ? image.width : image.height) * 1000)))) as Box;
+}
+
+/** Sample a rotated line at the hand-writing model's 32px height. Pixels beyond the page are edge-clamped. */
+export function rotatedLineTensor(image: PreparedImage, line: RotatedTextLine, maxWidth = 4000): { data: Float32Array; width: number } {
+  validateImage(image);
+  const lineWidth = line.right - line.left, lineHeight = line.bottom - line.top;
+  if (!Number.isFinite(lineWidth) || !Number.isFinite(lineHeight) || lineWidth <= 0 || lineHeight <= 0 || !Number.isSafeInteger(maxWidth) || maxWidth < 32) throw new Error('Invalid rotated line.');
+  const width = Math.max(32, Math.min(maxWidth, Math.round(32 * lineWidth / lineHeight))), supersampling = Math.max(1, Math.min(4, Math.round(lineHeight / 32)));
+  const result = new Float32Array(3 * 32 * width), ux = Math.cos(line.angle), uy = Math.sin(line.angle);
+  const sample = (x: number, y: number, channel: number): number => {
+    const px = Math.max(0, Math.min(image.width - 1.001, x)), py = Math.max(0, Math.min(image.height - 1.001, y)), x0 = Math.floor(px), y0 = Math.floor(py), x1 = Math.min(image.width - 1, x0 + 1), y1 = Math.min(image.height - 1, y0 + 1), dx = px - x0, dy = py - y0;
+    const value = (xx: number, yy: number) => { const offset = (yy * image.width + xx) * 4; return 255 + (image.pixels[offset + channel]! - 255) * image.pixels[offset + 3]! / 255; };
+    return ((value(x0, y0) * (1 - dx) + value(x1, y0) * dx) * (1 - dy) + (value(x0, y1) * (1 - dx) + value(x1, y1) * dx) * dy) / 255;
+  };
+  for (let y = 0; y < 32; y++) for (let x = 0; x < width; x++) for (let channel = 0; channel < 3; channel++) {
+    let sum = 0;
+    for (let sy = 0; sy < supersampling; sy++) for (let sx = 0; sx < supersampling; sx++) {
+      const horizontal = line.left + (x + (sx + .5) / supersampling) / width * lineWidth, vertical = line.top + (y + (sy + .5) / supersampling) / 32 * lineHeight;
+      sum += sample(horizontal * ux - vertical * uy - .5, horizontal * uy + vertical * ux - .5, channel);
+    }
+    result[channel * 32 * width + y * width + x] = sum / (supersampling * supersampling);
+  }
+  return { data: result, width };
+}
+
+export function normalizedRotatedBox(line: RotatedTextLine, image: PreparedImage): Box {
+  const ux = Math.cos(line.angle), uy = Math.sin(line.angle), corners = [[line.left, line.top], [line.right, line.top], [line.right, line.bottom], [line.left, line.bottom]] as const;
+  const xs = corners.map(([horizontal, vertical]) => horizontal * ux - vertical * uy), ys = corners.map(([horizontal, vertical]) => horizontal * uy + vertical * ux);
+  return [Math.max(0, Math.min(...xs) / image.width * 1000), Math.max(0, Math.min(...ys) / image.height * 1000), Math.min(1000, Math.max(...xs) / image.width * 1000), Math.min(1000, Math.max(...ys) / image.height * 1000)].map(Math.round) as Box;
 }

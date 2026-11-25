@@ -1,4 +1,4 @@
-import type { Box, LineMergeOptions, OrtTensor } from './types.js';
+import type { Box, HandwrittenLineOptions, LineMergeOptions, OrtTensor, RotatedTextLine } from './types.js';
 import { OcrError } from './errors.js';
 
 /** Axis-aligned DB approximation: component foreground score, rectangular unclip. */
@@ -76,4 +76,76 @@ export function mergeReadingLines(boxes: readonly Box[], options: LineMergeOptio
     }
   }
   return merged;
+}
+
+/**
+ * Connected detector components converted to line-oriented, rotated rectangles.
+ * This deliberately does not share the legacy C detector post-processing: C's
+ * axis-aligned boxes remain an independently pinned ABI.
+ */
+export function detectTextLines(tensor: OrtTensor, imageWidth: number, imageHeight: number, options: HandwrittenLineOptions = {}): RotatedTextLine[] {
+  const [batch, channel, height, width] = tensor.dims;
+  const threshold = options.threshold ?? .3, gapRatio = options.gap ?? 2.5, ratio = options.ratio ?? 1.8;
+  if (tensor.type !== 'float32' || !(tensor.data instanceof Float32Array) || tensor.dims.length !== 4 || batch !== 1 || channel !== 1
+    || !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width === undefined || height === undefined || width < 1 || height < 1 || tensor.data.length !== width * height
+    || !Number.isFinite(threshold) || threshold < 0 || threshold > 1 || !Number.isFinite(gapRatio) || gapRatio < 0 || !Number.isFinite(ratio) || ratio < 0) throw new OcrError('invalid_output');
+  const mapWidth = width!, mapHeight = height!;
+  const values = tensor.data, seen = new Uint8Array(values.length), sx = imageWidth / mapWidth, sy = imageHeight / mapHeight;
+  type Point = readonly [number, number]; type Component = { points: Point[]; mx: number; my: number; angle: number; elongation: number };
+  const components: Component[] = [];
+  for (let first = 0; first < values.length; first++) {
+    const firstValue = values[first]!;
+    if (!Number.isFinite(firstValue) || firstValue < 0 || firstValue > 1) throw new OcrError('invalid_output');
+    if (seen[first] || firstValue <= threshold) continue;
+    const queue = [first]; seen[first] = 1; const points: Point[] = []; let score = 0;
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const current = queue[cursor]!, x = current % mapWidth, y = Math.floor(current / mapWidth), value = values[current]!;
+      points.push([(x + .5) * sx, (y + .5) * sy]); score += value;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || nx >= mapWidth || ny < 0 || ny >= mapHeight) continue;
+        const next = ny * mapWidth + nx, nextValue = values[next]!;
+        if (!Number.isFinite(nextValue) || nextValue < 0 || nextValue > 1) throw new OcrError('invalid_output');
+        if (!seen[next] && nextValue > threshold) { seen[next] = 1; queue.push(next); }
+      }
+    }
+    if (points.length < 12 || score / points.length < .5) continue;
+    let mx = 0, my = 0; for (const [x, y] of points) { mx += x; my += y; } mx /= points.length; my /= points.length;
+    let a = 0, b = 0, c = 0; for (const [x, y] of points) { a += (x - mx) ** 2; b += (x - mx) * (y - my); c += (y - my) ** 2; }
+    const high = (a + c) / 2 + Math.hypot((a - c) / 2, b), low = Math.max(1e-6, (a + c) / 2 - Math.hypot((a - c) / 2, b));
+    components.push({ points, mx, my, angle: .5 * Math.atan2(2 * b, a - c), elongation: Math.sqrt(high / low) });
+  }
+  const longAngles = components.filter((item) => item.elongation > 5 && Math.abs(item.angle) < .5).map((item) => item.angle).sort((a, b) => a - b);
+  const median = longAngles.length ? longAngles[Math.floor(longAngles.length / 2)]! : 0;
+  const angleFor = (component: Component): number => {
+    if (component.elongation > 5 && Math.abs(component.angle) < .5) return component.angle;
+    let result = median, distance = Infinity;
+    for (const other of components) if (other !== component && other.elongation > 5 && Math.abs(other.angle) < .5) {
+      const candidate = Math.abs(other.my - component.my) + .2 * Math.abs(other.mx - component.mx);
+      if (candidate < distance) { distance = candidate; result = other.angle; }
+    }
+    return result;
+  };
+  type Rectangle = { angle: number; left: number; right: number; top: number; bottom: number; points: Point[] };
+  const frame = (points: Point[], angle: number): Rectangle => {
+    const ux = Math.cos(angle), uy = Math.sin(angle); let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const [x, y] of points) { const horizontal = x * ux + y * uy, vertical = -x * uy + y * ux; left = Math.min(left, horizontal); right = Math.max(right, horizontal); top = Math.min(top, vertical); bottom = Math.max(bottom, vertical); }
+    return { angle, left, right, top, bottom, points };
+  };
+  const rows = components.map((component) => frame(component.points, angleFor(component)));
+  for (let changed = true; changed;) {
+    changed = false;
+    outer: for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+      const first = rows[i]!, second = rows[j]!, primary = first.right - first.left >= second.right - second.left ? first : second, other = primary === first ? second : first, projected = frame(other.points, primary.angle);
+      const overlap = Math.min(primary.bottom, projected.bottom) - Math.max(primary.top, projected.top), heightMin = Math.min(primary.bottom - primary.top, projected.bottom - projected.top);
+      const horizontalGap = Math.max(primary.left, projected.left) - Math.min(primary.right, projected.right);
+      if (overlap >= .6 * heightMin && Math.max(primary.bottom - primary.top, projected.bottom - projected.top) < 2 * heightMin && horizontalGap <= gapRatio * heightMin) {
+        rows[i] = frame([...primary.points, ...other.points], primary.angle); rows.splice(j, 1); changed = true; break outer;
+      }
+    }
+  }
+  return rows.map((row) => {
+    const lineWidth = row.right - row.left, lineHeight = row.bottom - row.top, padding = lineWidth * lineHeight * ratio / (2 * (lineWidth + lineHeight));
+    return { left: row.left - padding, right: row.right + padding, top: row.top - padding, bottom: row.bottom + padding, angle: row.angle };
+  }).filter((row) => row.bottom - row.top > 6).sort((a, b) => (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2 || a.left - b.left);
 }

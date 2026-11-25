@@ -124,6 +124,42 @@
         "paddleocr": "https://github.com/PaddlePaddle/PaddleOCR",
         "rapidocr": "https://github.com/RapidAI/RapidOCR/tree/v3.9.2"
       }
+    },
+    {
+      "model": "h",
+      "repository": "vudang449/vietocr-vietnamese-handwriting",
+      "revision": "f1973b930f907c378f6e3152ce9d8658724b228a",
+      "filename": "encoder_fp16.onnx",
+      "bytes": 56840986,
+      "sha256": "76d0f32db0b8e2e9fe511fc8f2fabc4714279056446f71e019889252a33cc585",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
+      "url": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/resolve/f1973b930f907c378f6e3152ce9d8658724b228a/encoder_fp16.onnx",
+      "note": "Weights were trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Measurement only; ask the author before commercial use."
+    },
+    {
+      "model": "h",
+      "repository": "vudang449/vietocr-vietnamese-handwriting",
+      "revision": "f1973b930f907c378f6e3152ce9d8658724b228a",
+      "filename": "decoder_fp16.onnx",
+      "bytes": 20200927,
+      "sha256": "9074104e8bf7f78da53f5fc003cae1ef4c54b4c811069fa893c41980d13531c1",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
+      "url": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/resolve/f1973b930f907c378f6e3152ce9d8658724b228a/decoder_fp16.onnx",
+      "note": "Weights were trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Measurement only; ask the author before commercial use."
+    },
+    {
+      "model": "h",
+      "repository": "vudang449/vietocr-vietnamese-handwriting",
+      "revision": "f1973b930f907c378f6e3152ce9d8658724b228a",
+      "filename": "vocab.txt",
+      "bytes": 701,
+      "sha256": "17f72cc46a4c2ac47bde547964df342d5b110eb325b3018940df173f43438da1",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
+      "url": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/resolve/f1973b930f907c378f6e3152ce9d8658724b228a/vocab.txt",
+      "note": "Weights were trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Measurement only; ask the author before commercial use."
     }
   ],
   "llamaCppSource": {

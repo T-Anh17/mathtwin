@@ -5,12 +5,13 @@ import { checkAbort, OcrError } from './errors.js';
 import { detectBoxes } from './detection.js';
 import { cropBox, detectorSize, imageTensor, lineSize, normalizedBox, validateImage } from './image.js';
 import { dispose, output, recognizeLine } from './recognition.js';
+export { HandwrittenLineReader } from './handwritten.js';
 
 export type * from './types.js';
 export { parseVietOcrConfig, missingVietnameseChars, unsupportedSymbols } from './config.js';
 export { OcrError } from './errors.js';
-export { detectBoxes, mergeReadingLines } from './detection.js';
-export { cropBox, detectorSize, imageTensor, lineSize } from './image.js';
+export { detectBoxes, detectTextLines, mergeReadingLines } from './detection.js';
+export { cropBox, detectorSize, imageTensor, lineSize, normalizedRotatedBox, rotatedLineTensor } from './image.js';
 
 export class VietOcrReader implements TextReader, VisionReader {
   readonly engine = 'offline:vietocr-onnx';

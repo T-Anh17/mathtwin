@@ -125,6 +125,7 @@ export async function readLinesInStrips(reader: TextReader, image: PreparedImage
 /** Adapter for the existing TextReader boundary used by app and Node flows. */
 export function withLineStrips(reader: TextReader, config: LineStripConfig = defaultWorkLineStripConfig): TextReader {
   validateLineStripConfig(config);
+  if (reader.wholePage) return reader;
   return { engine: reader.engine, readLines: (images, signal, options) => {
     if (images.length !== 1) return reader.readLines(images, signal, options);
     return readLinesInStrips(reader, images[0]!, signal, { ...(options?.continuation === undefined ? {} : { continuation: options.continuation }), config });

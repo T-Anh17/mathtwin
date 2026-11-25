@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-export type Model = 'a' | 'b' | 'c';
+export type Model = 'a' | 'b' | 'c' | 'h';
 export interface LlamaCppSource { repository: string; revision: string; commit: string; url: string; license: string; licenseUrl: string }
 async function manifestData(): Promise<Record<string, unknown>> {
   const data: unknown = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
@@ -36,7 +36,7 @@ export async function loadManifest(): Promise<ModelFile[]> {
   for (const entry of data.files as unknown[]) {
     if (typeof entry !== 'object' || entry === null) throw new Error('Invalid model file.');
     const e = entry as Record<string, unknown>;
-    if ((e.model !== 'a' && e.model !== 'b' && e.model !== 'c')
+    if ((e.model !== 'a' && e.model !== 'b' && e.model !== 'c' && e.model !== 'h')
       || typeof e.filename !== 'string' || !/^[\w.-]+$/.test(e.filename) || e.filename === '.' || e.filename === '..'
       || typeof e.bytes !== 'number' || !Number.isSafeInteger(e.bytes) || e.bytes <= 0
       || typeof e.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(e.sha256)
@@ -46,6 +46,8 @@ export async function loadManifest(): Promise<ModelFile[]> {
     if (e.model === 'c' && (e.repository !== 'duchoa1297/vietocr-onnx' || e.revision !== 'ocr-v1'
       || !['weights-unverified', 'declared-apache-2.0'].includes(String(e.licenseStatus))
       || typeof e.note !== 'string' || !e.note)) throw new Error('Invalid OCR provenance.');
+    if (e.model === 'h' && (e.repository !== 'vudang449/vietocr-vietnamese-handwriting' || e.revision !== 'f1973b930f907c378f6e3152ce9d8658724b228a'
+      || typeof e.note !== 'string' || !e.note.includes('CC BY-NC-ND 4.0'))) throw new Error('Invalid handwriting OCR provenance.');
     files.push(e as unknown as ModelFile);
   }
   return files;

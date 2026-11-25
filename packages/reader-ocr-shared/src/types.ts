@@ -30,3 +30,8 @@ export interface OcrTextLine extends TextLine {
 }
 export interface LineMergeOptions { maxHorizontalGapRatio?: number }
 export interface OcrModels { detector: string | Uint8Array; encoder: string | Uint8Array; decoder: string | Uint8Array }
+
+/** A detector row expressed in the image coordinate system. `angle` follows the text baseline. */
+export interface RotatedTextLine { left: number; right: number; top: number; bottom: number; angle: number }
+export interface HandwrittenLineOptions { ratio?: number; gap?: number; threshold?: number }
+export interface HandwrittenModels { detector: string | Uint8Array; encoder: string | Uint8Array; decoder: string | Uint8Array }

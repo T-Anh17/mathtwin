@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { arch, cpus, platform, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { LlamaCppReader, LlamaCppReadError } from '@mathtwin/reader-llamacpp';
+import { createNodeHandwrittenReader } from '@mathtwin/reader-ocr';
 import { FigureReader, NoGlyphReader } from '@mathtwin/reader-figure';
 import { editDistance, readProblem } from '@mathtwin/reader';
 import type { ReadDraft, TextReader } from '@mathtwin/reader';
@@ -16,7 +17,7 @@ import { deviationReason } from './mvp-report.js';
 import { alignWorkLines, joinedText, readingText } from './work-alignment.js';
 
 const root = resolve(process.cwd()), args = process.argv.slice(2);
-let source: PairSource | undefined, directory: string | undefined, date = new Date().toISOString().slice(0, 10), rescore = false, baseline: string | undefined, problemRead: 'none' | 'b' = 'none';
+let source: PairSource | undefined, directory: string | undefined, date = new Date().toISOString().slice(0, 10), rescore = false, baseline: string | undefined, problemRead: 'none' | 'b' = 'none', engine: 'b' | 'h' = 'b';
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--rescore' && !rescore) { rescore = true; continue; }
   const flag = args[i], value = args[++i];
@@ -25,31 +26,35 @@ for (let i = 0; i < args.length; i++) {
   else if (flag === '--date' && /^\d{4}-\d{2}-\d{2}$/u.test(value ?? '')) date = value!;
   else if (flag === '--baseline' && value) baseline = value;
   else if (flag === '--problem-read' && (value === 'none' || value === 'b')) problemRead = value;
-  else throw new Error('Dùng eval:mvp -- --source real|generated --dir <thư mục> [--date YYYY-MM-DD] [--baseline <report.json>] [--rescore] [--problem-read none|b].');
+  else if (flag === '--engine' && (value === 'b' || value === 'h')) engine = value;
+  else throw new Error('Dùng eval:mvp -- --source real|generated --dir <thư mục> [--engine b|h] [--date YYYY-MM-DD] [--baseline <report.json>] [--rescore] [--problem-read none|b].');
 }
-if (!source || !directory) throw new Error('Dùng eval:mvp -- --source real|generated --dir <thư mục> [--date YYYY-MM-DD] [--baseline <report.json>] [--rescore] [--problem-read none|b].');
+if (!source || !directory) throw new Error('Dùng eval:mvp -- --source real|generated --dir <thư mục> [--engine b|h] [--date YYYY-MM-DD] [--baseline <report.json>] [--rescore] [--problem-read none|b].');
 const pairs = await loadPairs(directory, source);
 if (!pairs.length) throw new Error('Thư mục cặp rỗng; không tạo kết quả độ chính xác giả.');
 const workReader = { contextSize: 8192, maxTokens: 3072, readTimeout: 600_000, timeoutMs: 780_000 };
-const config = { schema: 3, model: 'b', maxImageSide: 768, workLineStrips: defaultWorkLineStripConfig, workReader, threads: 4, gpuLayers: 0, passes: 1 };
+const config = { schema: 3, model: engine, maxImageSide: 768, workLineStrips: defaultWorkLineStripConfig, workReader, threads: 4, gpuLayers: 0, passes: 1 };
 const serverPath = join(root, '.build-cache/llama-win/bin/llama-server.exe'), modelsDirectory = join(root, '.models');
-const identities = await Promise.all([serverPath, join(modelsDirectory, 'b/Qwen3VL-2B-Instruct-Q4_K_M.gguf'), join(modelsDirectory, 'b/mmproj-Qwen3VL-2B-Instruct-F16.gguf')]
-  .map(async (path) => ({ path, size: (await stat(path)).size })));
+const identities = engine === 'b' ? await Promise.all([serverPath, join(modelsDirectory, 'b/Qwen3VL-2B-Instruct-Q4_K_M.gguf'), join(modelsDirectory, 'b/mmproj-Qwen3VL-2B-Instruct-F16.gguf')]
+  .map(async (path) => ({ path, size: (await stat(path)).size }))) : (JSON.parse(await readFile(join(root, 'tools/models/manifest.json'), 'utf8')) as { files: { model: string; filename: string; sha256: string }[] }).files.filter((file) => file.model === 'h' || file.model === 'c' && file.filename === 'det.onnx').map(({ filename, sha256 }) => ({ filename, sha256 }));
 const fingerprint = createHash('sha256').update(JSON.stringify({ config, identities })).update(await readFile(new URL(import.meta.url)))
-  .update(await readFile(join(root, 'packages/reader-llamacpp-shared/src/line-strips.ts'))).update(await readFile(join(root, 'apps/mobile/src/flow/work-reading.ts'))).digest('hex');
-const baselineCache = join(root, 'reports/.debug', `mvp-${source}-${date}`), cache = join(root, 'reports/.debug', `mvp-${source}-${date}${problemRead === 'none' ? '-none' : ''}`);
-const output = join(root, 'reports', `mvp-${source}-${date}${problemRead === 'none' ? '-none' : ''}`);
+  .update(await readFile(join(root, 'packages/reader-llamacpp-shared/src/line-strips.ts')))
+  .update(engine === 'h' ? (await Promise.all(['handwritten.ts', 'detection.ts', 'image.ts'].map((file) => readFile(join(root, 'packages/reader-ocr-shared/src', file), 'utf8')))).join('') : '').update(await readFile(join(root, 'apps/mobile/src/flow/work-reading.ts'))).digest('hex');
+const suffix = `${problemRead === 'none' ? '-none' : ''}${engine === 'h' ? '-h' : ''}`;
+const baselineCache = join(root, 'reports/.debug', `mvp-${source}-${date}`), cache = join(root, 'reports/.debug', `mvp-${source}-${date}${suffix}`);
+const output = join(root, 'reports', `mvp-${source}-${date}${suffix}`);
 await mkdir(cache, { recursive: true });
 const atomic = async (path: string, value: unknown) => { await writeFile(path + '.tmp', JSON.stringify(value, null, 2) + '\n'); await rename(path + '.tmp', path); };
-const llama = new LlamaCppReader({ model: 'b', serverPath, modelsDirectory, threads: 4, gpuLayers: 0, maxImageSide: 768, timeoutMs: 420_000, readTimeout: 300_000 });
-const lineLlama = new LlamaCppReader({ model: 'b', serverPath, modelsDirectory, threads: 4, gpuLayers: 0,
-  maxImageSide: config.workLineStrips.maxLongEdge, ...workReader });
-const text: TextReader = { engine: lineLlama.engine, readLines: async (images, signal, options) => {
-  const result = await lineLlama.readLines(images, signal, options), image = images[0]!;
+const llama = engine === 'b' || problemRead === 'b' ? new LlamaCppReader({ model: 'b', serverPath, modelsDirectory, threads: 4, gpuLayers: 0, maxImageSide: 768, timeoutMs: 420_000, readTimeout: 300_000 }) : undefined;
+const lineLlama = engine === 'b' ? new LlamaCppReader({ model: 'b', serverPath, modelsDirectory, threads: 4, gpuLayers: 0, maxImageSide: defaultWorkLineStripConfig.maxLongEdge, ...workReader }) : undefined;
+const handwritten = engine === 'h' && !rescore ? await createNodeHandwrittenReader() : undefined;
+const text: TextReader = engine === 'h' ? (handwritten ?? { engine: 'cached-H', readLines: async () => { throw new Error('Rescore cannot call inference.'); } }) : { engine: lineLlama!.engine, readLines: async (images, signal, options) => {
+  const result = await lineLlama!.readLines(images, signal, options), image = images[0]!;
   return { ...result, lines: result.lines.map((line) => ({ ...line, ...(line.box ? { box: line.box.map((value, axis) => value * 1000 / (axis % 2 ? image.height : image.width)) as [number, number, number, number] } : {}) })) };
 } };
 const figure = new FigureReader({ glyphReader: new NoGlyphReader() });
 const readers: Readers = { text, problem: async (images, signal) => {
+  if (!llama) throw new Error('Problem reader is unavailable.');
   const outcome = await readProblem(images, { reader: llama, passes: 1, ...(signal ? { signal } : {}) });
   for (const draft of outcome.drafts) for (const vertex of draft.vertices) if (vertex.box) vertex.box = vertex.box.map((value, axis) => value * 1000 / (axis % 2 ? images[0]!.height : images[0]!.width)) as [number, number, number, number];
   return outcome;
@@ -109,7 +114,7 @@ const persist = async () => {
   const stripTokens = summaryRows.flatMap((row) => row.predictedTokens).sort((a, b) => a - b);
   const percentile = (p: number): number => stripTokens.length ? stripTokens[Math.min(stripTokens.length - 1, Math.ceil(stripTokens.length * p) - 1)]! : 0;
   const retriedBands = summaryRows.reduce((sum, row) => sum + row.retriedBands, 0);
-  const report = { date, source, problemRead, config, fingerprint, machine, planned: pairs.length, completed, readingFailures: failures.length,
+  const report = { date, source, problemRead, engine, config, identities, fingerprint, machine, planned: pairs.length, completed, readingFailures: failures.length,
     ...(before === undefined ? {} : { baselineReadingFailures: before }), verdictCorrect, manualCrops, cer, digitLinesWrong: summaryRows.reduce((sum, row) => sum + row.digitLinesWrong, 0), rows: summaryRows,
     retriedBands, stripTokens: { count: stripTokens.length, p50: percentile(.5), p90: percentile(.9) }, failures: failures.map((failure) => ({ id: failure.id, error: failure.error })) };
   await atomic(output + '.json', report);

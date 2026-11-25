@@ -50,6 +50,8 @@ export interface TextLine {
 export interface TextReadOptions { continuation?: boolean }
 export interface TextReader {
   readonly engine: string;
+  /** Finds its own lines on the full page, so callers must not cut the page into bands for it. */
+  readonly wholePage?: boolean;
   readLines(images: PreparedImage[], signal?: AbortSignal, options?: TextReadOptions): Promise<{ lines: TextLine[]; usage: ReadUsage }>;
 }
 export type NormalizedRead = Pick<ReadOutcome, 'spec' | 'graph' | 'graphUncertain' | 'issues'>;

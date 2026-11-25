@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { compareRead, normalizeDraft, readProblem, resizeImage, ReadDraftSchema } from '@mathtwin/reader';
 import type { TextReader } from '@mathtwin/reader';
-import { completionRequest, defaultWorkLineStripConfig, graphResult, lineResult, mergeStripLines, parseCompletion, plainLines, readLinesInStrips, spottingLines } from '../src/index.js';
+import { completionRequest, defaultWorkLineStripConfig, graphResult, lineResult, mergeStripLines, parseCompletion, plainLines, readLinesInStrips, spottingLines, withLineStrips } from '../src/index.js';
 import { draft, FakeVisionReader, image } from '../../reader/test/fixtures.js';
 
 const encoder = new TextEncoder();
@@ -31,6 +31,21 @@ it('requires region in B schema and measures its tokens independently from text 
 });
 type Box = [number, number, number, number];
 const line = (text: string, conf: number, box?: Box) => ({ text, conf, alternatives: [], ...(box ? { box } : {}) });
+it('does not split a whole-page reader, while ordinary readers still receive page bands', async () => {
+  const page = { width: 100, height: 2000, pixels: new Uint8ClampedArray(800_000) };
+  const wholeCalls: number[] = [];
+  const whole: TextReader = { engine: 'whole', wholePage: true, readLines: async (images) => {
+    wholeCalls.push(images[0]!.height); return { lines: [], usage: { engine: 'whole', passes: 1, latencyMs: 1 } };
+  } };
+  await withLineStrips(whole).readLines([page]);
+  expect(wholeCalls).toEqual([2000]);
+  const ordinaryCalls: number[] = [];
+  const ordinary: TextReader = { engine: 'ordinary', readLines: async (images) => {
+    ordinaryCalls.push(images[0]!.height); return { lines: [], usage: { engine: 'ordinary', passes: 1, latencyMs: 1 } };
+  } };
+  await withLineStrips(ordinary).readLines([page]);
+  expect(ordinaryCalls).toHaveLength(2); expect(ordinaryCalls.every((height) => height < page.height)).toBe(true);
+});
 it('reads dense pages in horizontal bands, retries only a retryable band, and keeps the overlap copy owned by its row', async () => {
   const calls: number[] = [];
   // One physical line at page y 260–290 (‰) lies in the overlap of the two halves of the retried first band (cut at 270).
