@@ -29,6 +29,8 @@ function gradeSubject(f: Record<string, unknown>): string {
     case 'edge_count': return 'số cạnh';
     case 'degree': return `bậc của đỉnh ${f.vertexLabel}`;
     case 'degree_sum': return 'tổng bậc';
+    case 'postman_base_length': return 'tổng trọng số ban đầu';
+    case 'postman_total_length': return 'tổng trọng số hành trình ngắn nhất';
     case 'dijkstra_label': return `nhãn tại ${f.vertexLabel}`;
     case 'dijkstra_select': return 'đỉnh được khoanh';
     case 'nn_step': return `đỉnh tiếp theo từ ${f.fromLabel}`;
@@ -140,6 +142,11 @@ export const gradeTemplates = {
         + '. Hãy chọn lại đường để không lặp phần tử mà loại đường này chỉ cho đi qua một lần.';
       case 'NHAM_THUAT_TOAN': return prefix + `chuỗi khoanh khớp ${Array.isArray(facts.matchedAlgorithms) ? facts.matchedAlgorithms.map((m) => m === 'prim' ? 'Prim' : 'láng giềng gần nhất').join(' và ') : ''} (chọn cạnh nhỏ nhất), thay vì nhãn nhỏ nhất của Dijkstra; ` + gradeSelection(facts);
       case 'SAI_LUA_CHON':
+        if (facts.claimType === 'postman_total_length' && facts.reason === 'duplicate_mismatch') {
+          const expected = Array.isArray(facts.expectedTerms) ? facts.expectedTerms : [];
+          const got = Array.isArray(facts.gotTerms) ? facts.gotTerms : [];
+          return prefix + `phần đi lặp ngắn nhất là ${gradeValue(expected[1])}, bài lấy ${gradeValue(got[Number(facts.duplicateIndex)])}. Hãy chọn đường ngắn nhất giữa các đỉnh bậc lẻ thuộc một ghép cặp tối ưu.`;
+        }
         if (facts.claimType === 'dijkstra_select') return prefix + gradeSelection(facts);
         if (facts.claimType === 'nn_step') return prefix + (facts.gotFromLabel !== facts.fromLabel
           ? `đang ở ${facts.fromLabel} nhưng bài đi từ ${facts.gotFromLabel}. Hãy tiếp tục từ ${facts.fromLabel}.`
@@ -150,6 +157,18 @@ export const gradeTemplates = {
         if (facts.claimType === 'walk') return prefix + `đường đã nêu có độ dài ${gradeValue(facts.displayGot)}, trong khi độ dài ngắn nhất là ${gradeValue(facts.displayExpected)}. Hãy truy vết lại theo các nhãn ngắn nhất.`;
         return prefix + comparison + '. Hãy sửa kết luận theo kết quả đã kiểm tra.';
       case 'HIEU_SAI_DE':
+        if (facts.claimType === 'postman_base_length' && facts.reason === 'terms_mismatch') {
+          const terms = Array.isArray(facts.gotTerms) ? facts.gotTerms.map(gradeValue).join(' + ') : '';
+          return prefix + `bài cộng ${terms}, nhưng trọng số các cạnh là ${gradeValue(facts.expectedTerms)}: `
+            + [Array.isArray(facts.missingTerms) && facts.missingTerms.length ? `thiếu ${gradeValue(facts.missingTerms)}` : '',
+              Array.isArray(facts.extraTerms) && facts.extraTerms.length ? `thừa ${gradeValue(facts.extraTerms)}` : ''].filter(Boolean).join(', ')
+            + '. Hãy chép đúng trọng số của từng cạnh, kể cả các cạnh song song.';
+        }
+        if (facts.claimType === 'postman_total_length' && facts.reason === 'base_mismatch') {
+          const expected = Array.isArray(facts.expectedTerms) ? facts.expectedTerms : [];
+          const got = Array.isArray(facts.gotTerms) ? facts.gotTerms : [];
+          return prefix + `tổng trọng số ban đầu đúng là ${gradeValue(expected[0])}, bài lấy ${gradeValue(got[0])} trong phép cộng ${got.map(gradeValue).join(' + ')}. Hãy cộng đủ trọng số các cạnh ban đầu rồi thêm phần đi lặp ngắn nhất ${gradeValue(expected[1])}.`;
+        }
         if (facts.reason === 'not_closed') return prefix + `dãy kết thúc tại ${facts.endLabel}${position}, chưa quay về ${facts.startLabel} như yêu cầu chu trình. Hãy khép kín về đỉnh xuất phát.`;
         if (facts.reason === 'wrong_end') return prefix + `đề yêu cầu kết thúc tại ${gradeValue(facts.displayExpected)}, bài kết thúc tại ${gradeValue(facts.displayGot)}${position}. Hãy sửa đỉnh cuối.`;
         if (facts.reason === 'wrong_start' || facts.claimType === 'dijkstra_init') return prefix + `đề yêu cầu xuất phát từ ${gradeValue(facts.displayExpected)}, bài xuất phát từ ${gradeValue(facts.displayGot)}${position}. Hãy bắt đầu lại ở ${gradeValue(facts.displayExpected)}.`;

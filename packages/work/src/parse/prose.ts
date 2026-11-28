@@ -6,7 +6,8 @@ import { numericValue, slotClaim, unpad, writtenNumbers } from './slots.js';
 import { algorithmClause } from './algorithms.js';
 
 export type WalkKind = Extract<ClaimBody, { type: 'walk' }>['kind'];
-export interface ProseContext { walk?: string[]; kind?: WalkKind; reason?: Extract<ClaimBody, { type: 'hamilton_exists' }>['reason']; lastGradingLine?: boolean }
+export interface ProseContext { walk?: string[]; kind?: WalkKind; reason?: Extract<ClaimBody, { type: 'hamilton_exists' }>['reason']; lastGradingLine?: boolean; postmanSum?: 'base' | 'total'; postmanHeading?: string }
+export type PostmanSumKind = NonNullable<ProseContext['postmanSum']>;
 /** Split only outside notation; commas in lists and decimal numbers stay intact. */
 export function splitClauses(input: string, vocab: WorkVocabulary): string[] {
   const text = language(input, vocab.vertexLabels);
@@ -320,8 +321,30 @@ export function walkKind(text: string, vocab: WorkVocabulary, vertices: string[]
     default: return 'path';
   }
 }
-export function isHeading(text: string): boolean {
-  return /^(?:(?:duong di|chu trinh)(?: euler| hamilton| nguoi du lich)?|hanh trinh nguoi dua thu)\s*:$/u.test(text);
+/** Full heading grammar: conflicting or unspecified subjects stay unchecked. */
+export function postmanSumHeading(text: string): ProseContext['postmanSum'] {
+  const heading = text.match(/^tong (?:trong so|do dai) (.+?)(?: la)?\s*:?$/u)?.[1];
+  if (!heading) return undefined;
+  if (/^(?:ban dau|(?:cua )?(?:cac canh|do thi))$/u.test(heading)) return 'base';
+  if (/^(?:nho nhat(?: cua (?:chu trinh|hanh trinh))?|(?:cua )?(?:hanh trinh|chu trinh)(?: nho nhat)?)$/u.test(heading)) return 'total';
+  return undefined;
+}
+/** A postman sum written after its own heading on one line, e.g. "Tổng trọng số ban đầu là: 6 + 5 = 11". */
+export function inlinePostmanSum(input: string, vocab: WorkVocabulary): ClaimBody[] | undefined {
+  if (vocab.task !== 'postman') return undefined;
+  const colon = input.indexOf(':');
+  if (colon < 0) return undefined;
+  const kind = postmanSumHeading(language(input.slice(0, colon + 1), vocab.vertexLabels));
+  const rest = input.slice(colon + 1).trim();
+  if (!kind || !rest) return undefined;
+  // Anything but a complete sum keeps the whole line's ordinary reading.
+  const found = proseClause(rest, vocab, { postmanSum: kind });
+  return found?.length && found.every((body) => body.type === 'postman_base_length' || body.type === 'postman_total_length') ? found : undefined;
+}
+/** Sum headings exist only for postman work; other tasks keep their wrapped-line reading. */
+export function isHeading(text: string, task?: WorkVocabulary['task']): boolean {
+  return task === 'postman' && postmanSumHeading(text) !== undefined
+    || /^(?:(?:loi\s+)?giai|(?:duong di|chu trinh)(?: euler| hamilton| nguoi du lich)?|hanh trinh nguoi dua thu)\s*:$/u.test(text);
 }
 /** A syntactic grading-content guard; labels alone and explanatory prose are harmless. */
 export function gradingContent(input: string, vocab: WorkVocabulary): boolean {
@@ -336,7 +359,8 @@ export function gradingContent(input: string, vocab: WorkVocabulary): boolean {
     const key = language(label, vocab.vertexLabels);
     withoutLabels = withoutLabels.split(/([^\p{L}\p{N}_])/u).map((t) => t === key ? '' : t).join('');
   }
-  return /\d|=/u.test(withoutLabels) || /[\p{L}\p{N}]\s*(?:→|-)\s*[\p{L}\p{N}]/u.test(text)
+  return vocab.task === 'postman' && /^tong (?:trong so|do dai)\b/u.test(text)
+    || /\d|=/u.test(withoutLabels) || /[\p{L}\p{N}]\s*(?:→|-)\s*[\p{L}\p{N}]/u.test(text)
     || /\b(?:vay|kl|ket luan|ket qua|dap so|dap an)\b/u.test(text) || /\b(?:dung|sai)\b/u.test(judgments)
     || /^[ds][.;]?$/u.test(text)
     || /(?:^|\s)[a-z][).:]\s*[ds](?:$|[\s.;,])/u.test(text)
@@ -377,6 +401,22 @@ export function proseClause(input: string, vocab: WorkVocabulary, context: Prose
   const labels = vocab.vertexLabels;
   let text = language(input, labels).replace(/[.;]$/u, '').trim();
   text = text.replace(/^(?:[-•]\s*|={1,2}>\s*)/u, '').replace(/^(?:em ghi|quan sat)\s*:\s*/u, '');
+  if (vocab.task === 'postman' && context.postmanSum) {
+    const arithmetic = text.match(/^(?:s\s*=\s*)?(\d+(?:[.,]\d+)?(?:\s*\+\s*\d+(?:[.,]\d+)?)*)\s*=\s*(\d+(?:[.,]\d+)?)\s*$/u);
+    if (arithmetic) {
+      const terms = arithmetic[1]!.split(/\s*\+\s*/u).map((term) => Number(term.replace(',', '.')));
+      if (context.postmanSum === 'base' && terms.length >= 2 || context.postmanSum === 'total' && terms.length === 2) {
+        return [{ type: context.postmanSum === 'base' ? 'postman_base_length' : 'postman_total_length',
+          terms, value: Number(arithmetic[2]!.replace(',', '.')) }];
+      }
+      // Another term count (e.g. the whole tour added edge by edge) keeps the
+      // reading of heading and sum as one wrapped line, as before sum claims.
+      const { postmanSum: _sum, postmanHeading: heading, ...rest } = context;
+      return heading ? proseClause(`${heading} ${input}`, vocab, rest) : undefined;
+    }
+  }
+  // This unsupported action names an edge; its following sum is not an edge count.
+  if (/\blap canh\b/u.test(text)) return undefined;
   if (/canh theo thu tu/u.test(text)) return undefined;
   // These are headings or observations for which core has no claim type. They
   // carry no independently gradeable value, so preserve them as prose.
@@ -489,7 +529,7 @@ export function proseClause(input: string, vocab: WorkVocabulary, context: Prose
   if (/^(?:do thi )?(?:khong )?lien thong$/u.test(text)) return [{ type: 'connected', value: !text.includes('khong') }];
   const theorem = predicate.match(/^(khong )?thoa(?: dieu kien)? (dirac|ore)$/u);
   if (theorem) return [{ type: 'theorem', name: theorem[2] as 'dirac' | 'ore', holds: !theorem[1] }];
-  const existence = text.match(/^(.*?)\b(co|khong co) (chu trinh|duong di) (euler|hamilton)(.*)$/u);
+  const existence = text.match(/^(.*?)\b(co|khong co) (?:mot )?(chu trinh|duong di) (euler|hamilton)(.*)$/u);
   if (existence) {
     const value = existence[2] === 'co';
     const kind = existence[3] === 'chu trinh';

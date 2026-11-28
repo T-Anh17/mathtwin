@@ -75,6 +75,7 @@ export type ClaimBody =
   | { type: 'dijkstra_label'; v: VertexId; value: number | null; via?: VertexId }
   | { type: 'nn_step'; from: VertexId; to: VertexId }
   | { type: 'postman_duplicate'; vertices: VertexId[] }
+  | { type: 'postman_base_length' | 'postman_total_length'; terms: number[]; value: number }
   | { type: 'shortest_length'; from: VertexId; to: VertexId; value: number }
   | { type: 'final_answer'; value: unknown }
   | { type: 'statement'; id: string; value: boolean }
@@ -82,7 +83,7 @@ export type ClaimBody =
 
 /** Statement items are independent; source/start are required by runtime validation. */
 export type StatementCheck =
-  | Exclude<ClaimBody, { type: 'vertex_list' | 'edge_list' | 'loop_count' | 'odd_count' | 'component_count' | 'statement' | 'choice' | 'final_answer' | 'dijkstra_init' | 'dijkstra_select' | 'dijkstra_label' | 'nn_step' }>
+  | Exclude<ClaimBody, { type: 'vertex_list' | 'edge_list' | 'loop_count' | 'odd_count' | 'component_count' | 'statement' | 'choice' | 'final_answer' | 'dijkstra_init' | 'dijkstra_select' | 'dijkstra_label' | 'nn_step' | 'postman_base_length' | 'postman_total_length' }>
   | (Extract<ClaimBody, { type: 'dijkstra_label' }> & { source?: VertexId })
   | (Extract<ClaimBody, { type: 'nn_step' }> & { start?: VertexId });
 

@@ -2,7 +2,7 @@ import type { ClaimBody } from '@mathtwin/core';
 import type { ParsedWork, WorkIssueCode, WorkLine, WorkVocabulary } from '../types.js';
 import { workMessages } from '../messages.vi.js';
 import { labelList, LabelError } from './labels.js';
-import { gradingContent, isHeading, proseClause, splitClauses, walkKind } from './prose.js';
+import { gradingContent, inlinePostmanSum, isHeading, postmanSumHeading, proseClause, splitClauses, walkKind } from './prose.js';
 import type { ProseContext } from './prose.js';
 import { fold, language, sameQuestion, symbols } from './text.js';
 import { parseTable, tableLike } from './table.js';
@@ -11,10 +11,12 @@ import { strikeUncertain } from '../strikes.js';
 
 interface ItemPrefix { text: string; statementId?: string; ambiguous: boolean }
 /** Join a wrapped proposition only at a syntactic continuation point. */
-function joinsLogicalLine(previous: WorkLine, next: WorkLine): boolean {
+function joinsLogicalLine(previous: WorkLine, next: WorkLine, task: WorkVocabulary['task']): boolean {
   const before = symbols(previous.text).trim();
   const after = symbols(next.text).trim();
   if (!before || !after) return false;
+  const heading = language(before, []);
+  if (isHeading(heading, task) || task === 'postman' && /^tong (?:trong so|do dai)\b[^=\d]*$/u.test(heading)) return false;
   if (/(?:→|-)\s*$/u.test(before)) return !/[=()]/u.test(after) && /^(?:[\p{L}\p{N}_\s→,\-]+)[.]?$/u.test(after);
   if (/(?:=|\+|×)\s*$/u.test(before)) return /^[\d∞(+\-]/u.test(after);
   if (/[:,]\s*$/u.test(before)) return !/^(?:chu\s+trinh|duong\s+di|hanh\s+trinh)\b/iu.test(language(before, []));
@@ -35,8 +37,11 @@ function itemPrefix(input: string, vocab: WorkVocabulary): ItemPrefix | undefine
   const normalized = language(rest, vocab.vertexLabels);
   const statementId = vocab.statementIds.find((id) => fold(id) === fold(label));
   const cue = /^(?:dung|sai|d|s)(?:$|[\s.,;:])|^(?:chon|tu)\b/u.test(normalized);
+  // A numbered part followed by a complete graph assertion cannot be a
+  // vertex label. A bare "a) có bậc 3" remains ambiguous.
+  const graphAssertion = /^do thi\s+(?:khong\s+)?co\s+(?:mot\s+)?(?:chu trinh|duong di)\s+(?:euler|hamilton)\b/u.test(normalized);
   const itemFormat = vocab.questionFormat === 'dung_sai' || vocab.questionFormat === 'trac_nghiem' || statementId !== undefined;
-  if (cue || itemFormat && rest.trim()) return { text: rest, ...(statementId ? { statementId } : {}), ambiguous: false };
+  if (cue || graphAssertion || itemFormat && rest.trim()) return { text: rest, ...(statementId ? { statementId } : {}), ambiguous: false };
   if (itemFormat) return undefined;
   const vertexCollision = vocab.vertexLabels.some((vertex) => fold(vertex) === fold(label));
   return { text: input, ambiguous: vertexCollision };
@@ -96,6 +101,9 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
   }
   for (let i = 0; i < ordered.length; i++) {
     const line = ordered[i]!;
+    // A heading can bind only the next logical line, including wrapped sums.
+    const { postmanSum, postmanHeading } = context;
+    delete context.postmanSum; delete context.postmanHeading;
     const ignored = ignoredReason(line);
     if (ignored) {
       parsed.ignored.push({ line: line.index, reason: ignored });
@@ -115,7 +123,7 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       continue;
     }
     const sources = [line];
-    while (joinsLogicalLine(sources.at(-1)!, ordered[i + 1] ?? { ...line, text: '' })) {
+    while (joinsLogicalLine(sources.at(-1)!, ordered[i + 1] ?? { ...line, text: '' }, vocab.task)) {
       const next = ordered[i + 1];
       if (!next || next.page > sources.at(-1)!.page + 1 || ignoredReason(next) || strikeUncertain(next) || next.region === 'table' || tableLines.has(next.index)) break;
       if (/(?:→|-)\s*$/u.test(symbols(sources.at(-1)!.text))) {
@@ -134,8 +142,12 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
     const item = itemJudgment(prefix?.text ?? text, prefix?.statementId);
     const parseText = item.remainder;
     const normalized = language(parseText, vocab.vertexLabels);
-    if (isHeading(normalized)) {
+    if (isHeading(normalized, vocab.task)) {
       context.kind = walkKind(normalized, vocab);
+      const sumHeading = postmanSumHeading(normalized);
+      if (vocab.task === 'postman' && sumHeading && readingConfidence(line) >= threshold) {
+        context.postmanSum = sumHeading; context.postmanHeading = parseText;
+      }
       if (readingConfidence(line) < threshold) { parsed.unchecked.push(line.index); issue('unparsed_line', [line]); }
       else parsed.ignored.push({ line: line.index, reason: 'prose' });
       continue;
@@ -150,6 +162,7 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       // later sentence suppress an independently complete preceding claim.
       const clauses = algorithm ? parseText.split(/(?<=[.])\s+/u).filter(Boolean) : splitClauses(parseText, vocab);
       const local: ProseContext = { ...context };
+      if (postmanSum && !item.body) { local.postmanSum = postmanSum; if (postmanHeading) local.postmanHeading = postmanHeading; }
       local.lastGradingLine = !ordered.slice(i + 1).some((next) => !ignoredReason(next)
         && (next.region === 'table' || gradingContent(next.text, vocab) || (() => {
           try { return labelList(next.text, vocab.vertexLabels).length >= 2; } catch { return false; }
@@ -157,8 +170,12 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       local.reason = /dirac/u.test(normalized) ? 'dirac' : /\bore\b/u.test(normalized) ? 'ore'
         : /bac 1\b/u.test(normalized) ? 'degree1' : /bat buoc|bac 2\b/u.test(normalized) ? 'forced_edges'
         : /tim thay/u.test(normalized) ? 'found' : undefined;
-      for (const clause of clauses) {
+      const inline = item.body ? undefined : inlinePostmanSum(parseText, vocab);
+      if (inline) bodies.push(...inline.map((body) => ({ body, clause: parseText })));
+      else for (const clause of clauses) {
         const found = proseClause(clause, vocab, local);
+        // Prose, another claim, or an unchecked clause also consumes the heading.
+        delete local.postmanSum; delete local.postmanHeading;
         if (found) {
           bodies.push(...found.map((body) => ({ body, clause })));
           for (const body of found) if (body.type === 'walk') local.walk = body.vertices;

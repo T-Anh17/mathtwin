@@ -4,7 +4,7 @@ import { evaluateStatement } from './solvers/statements.js';
 import { AlgorithmChecker, algorithmConfusionModes } from './grading/algorithms.js';
 import { checkStaticClaim } from './grading/static.js';
 import { checkFinalAnswer } from './grading/final-answer.js';
-import { compare, object, skip } from './grading/result.js';
+import { compare, fail, object, pass, sameNumber, skip } from './grading/result.js';
 import type { CheckResult } from './grading/result.js';
 import { relevantUncertainty, uncertainEdge } from './grading/uncertainty.js';
 import { gradeTemplates } from './explain/templates.vi.js';
@@ -63,6 +63,43 @@ function createClaimChecker(spec: ProblemSpec, sorted: Claim[], solution: Soluti
   return (claim: Claim): CheckResult => {
     switch (claim.type) {
       case 'dijkstra_init': case 'dijkstra_select': case 'dijkstra_label': case 'nn_step': case 'postman_duplicate': return algorithm.check(claim);
+      case 'postman_base_length': case 'postman_total_length': {
+        if (spec.task.type !== 'postman' || !object(solution.answer) || solution.answer.exists !== true) return skip('wrong_task');
+        const answer = solution.answer;
+        const expected = claim.type === 'postman_base_length' ? answer.baseLength : answer.length;
+        if (typeof expected !== 'number' || spec.graph.edges.some((edge) => edge.w === undefined)) return skip('missing_weights');
+        const actualSum = claim.terms.reduce((sum, term) => sum + term, 0);
+        if (claim.type === 'postman_base_length' && claim.terms.length < 2
+          || claim.type === 'postman_total_length' && claim.terms.length !== 2
+          || !claim.terms.every(Number.isFinite) || !Number.isFinite(claim.value)) return skip('invalid_arithmetic');
+        if (claim.type === 'postman_base_length') {
+          const expectedTerms = spec.graph.edges.map((edge) => edge.w!).sort((a, b) => a - b);
+          const missingTerms = [...expectedTerms];
+          const extraTerms: number[] = [];
+          for (const term of claim.terms) {
+            const index = missingTerms.findIndex((weight) => sameNumber(weight, term));
+            if (index < 0) extraTerms.push(term);
+            else missingTerms.splice(index, 1);
+          }
+          if (missingTerms.length || extraTerms.length) {
+            return fail('HIEU_SAI_DE', { reason: 'terms_mismatch', expected, got: claim.value,
+              expectedTerms, gotTerms: claim.terms, missingTerms, extraTerms });
+          }
+        } else {
+          if (typeof answer.baseLength !== 'number' || typeof answer.duplicateLength !== 'number') return skip('missing_weights');
+          const { baseLength, duplicateLength } = answer;
+          const facts = { expectedTerms: [baseLength, duplicateLength], gotTerms: claim.terms };
+          // Addition may be written in either order; first identify the base term.
+          const baseIndex = claim.terms.findIndex((term) => sameNumber(term, baseLength));
+          if (baseIndex < 0) return fail('HIEU_SAI_DE', { ...facts, reason: 'base_mismatch' });
+          const duplicateIndex = 1 - baseIndex;
+          if (!sameNumber(claim.terms[duplicateIndex]!, duplicateLength)) {
+            return fail('SAI_LUA_CHON', { ...facts, reason: 'duplicate_mismatch', duplicateIndex });
+          }
+        }
+        if (!sameNumber(actualSum, claim.value) || !sameNumber(claim.value, expected)) return fail('SAI_PHEP_TINH', { expected, got: claim.value, sumOfTerms: actualSum });
+        return pass({ expected, got: claim.value });
+      }
       case 'final_answer': return checkFinalAnswer(spec, claim.value, solution.answer, algorithm.nearestLength());
       case 'statement': case 'choice': {
         if (spec.task.type !== 'statements') return skip('missing_options');

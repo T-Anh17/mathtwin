@@ -9,6 +9,10 @@ export type CheckResult =
 export const pass = (facts: Record<string, unknown> = {}): CheckResult => ({ status: 'pass', facts });
 export const fail = (errorCode: ErrorCode, facts: Record<string, unknown> = {}): CheckResult => ({ status: 'fail', errorCode, facts });
 export const skip = (reason: string): CheckResult => ({ status: 'skip', facts: { reason } });
+/** Absolute tolerance for arithmetic on decimal weights (no rounding of facts). */
+export function sameNumber(a: number, b: number): boolean {
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-9;
+}
 export function compare(expected: unknown, got: unknown, errorCode: ErrorCode = 'SAI_PHEP_TINH'): CheckResult {
   return equal(expected, got) ? pass({ expected, got }) : fail(errorCode, { expected, got });
 }

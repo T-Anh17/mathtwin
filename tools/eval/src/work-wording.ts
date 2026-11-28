@@ -38,6 +38,8 @@ export function wording(claim: ClaimBody, spec: ProblemSpec, family: WordingFami
     case 'dijkstra_label': return family.label(label(claim.v), claim.value === null ? '∞' : String(claim.value), claim.via === undefined ? undefined : label(claim.via));
     case 'nn_step': return family.conclusion(`Từ ${label(claim.from)} đi đến ${label(claim.to)} (gần nhất)`);
     case 'postman_duplicate': return family.list('Lặp lại đường', walk(claim.vertices));
+    case 'postman_base_length': return count('Tổng trọng số ban đầu', claim.value);
+    case 'postman_total_length': return count('Tổng trọng số nhỏ nhất', claim.value);
     case 'final_answer': return family.answer(typeof claim.value === 'string' ? claim.value : JSON.stringify(claim.value));
     case 'statement': return family.conclusion(`${claim.id}) ${claim.value ? 'Đúng' : 'Sai'}`);
     case 'choice': return family.conclusion(`Chọn phương án ${claim.option}`);

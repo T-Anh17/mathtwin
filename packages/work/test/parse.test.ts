@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { grade } from '@mathtwin/core';
 import type { ClaimBody, ProblemSpec } from '@mathtwin/core';
-import { parseWork } from '../src/index.js';
+import { gradeWork, parseWork } from '../src/index.js';
 import type { WorkLine, WorkVocabulary } from '../src/index.js';
 import { editDistance, language, symbols } from '../src/parse/text.js';
 const vocab: WorkVocabulary = { vertexLabels: ['A', 'B', 'C', 'D'], edgeNames: [], task: 'path', questionFormat: 'tu_luan', statementIds: ['a', 'b', 'c', 'd'], questionText: [] };
@@ -50,6 +50,40 @@ describe('prose work parser, batch 3.2', () => {
     expect(bodies(['Có 2 thành phần liên thông'])).toEqual([{ type: 'component_count', value: 2 }]);
     expect(bodies(['Bậc: A = 3, B = 2'])).toEqual([{ type: 'degree', v: 'A', value: 3 }, { type: 'degree', v: 'B', value: 2 }]);
     expect(bodies(['Đồ thị có 3 đỉnh; Số cạnh = 2.'])).toEqual([{ type: 'vertex_count', value: 3 }, { type: 'edge_count', value: 2 }]);
+  });
+  it('keeps solution headings separate and grades complete lettered graph assertions', () => {
+    const hamilton = { ...vocab, task: 'hamilton' as const };
+    const euler = { ...vocab, task: 'euler' as const };
+    expect(bodies(['Giải:', 'a) Đồ thị có một chu trình Hamilton'], hamilton)).toEqual([
+      { type: 'hamilton_exists', kind: 'cycle', value: true },
+    ]);
+    expect(bodies(['Lời giải:', 'b) Đồ thị có một chu trình Euler:'], euler)).toEqual([
+      { type: 'euler_exists', kind: 'circuit', value: true },
+    ]);
+    expect(parseWork(lines(['a) có bậc 3']), { ...vocab, vertexLabels: ['a', 'B'] })).toMatchObject({ steps: [], unchecked: [0] });
+  });
+  it('binds postman sums to their explicit headings and keeps arithmetic terms', () => {
+    const postman = { ...vocab, task: 'postman' as const };
+    expect(bodies(['Tổng trọng số ban đầu là:', 'S = 6 + 5 + 7', '+ 8 = 26', 'Tổng trọng số nhỏ nhất của chu trình:', '26 + 4 = 30'], postman)).toEqual([
+      { type: 'postman_base_length', terms: [6, 5, 7, 8], value: 26 },
+      { type: 'postman_total_length', terms: [26, 4], value: 30 },
+    ]);
+    expect(bodies(['S = 6 + 5 + 7 = 18'], postman)).toEqual([]);
+    expect(parseWork(lines(['Tổng trọng số nhỏ nhất của chu trình:', '10 + 10 + 10 = 30']), postman).unchecked).toContain(1);
+    expect(parseWork(lines(['Tổng trọng số ban đầu là:', '6 + 5 = 11', '11 + 4 = 15']), postman).unchecked).toContain(2);
+  });
+  it('reports the first wrong postman sum on its source line', () => {
+    const postmanSpec: ProblemSpec = {
+      graph: { directed: false, vertices: ['A', 'B', 'C', 'D'].map((id) => ({ id, label: id })), edges: [
+        { id: 'ab', u: 'A', v: 'B', w: 6 }, { id: 'bc', u: 'B', v: 'C', w: 5 },
+        { id: 'ca', u: 'C', v: 'A', w: 7 }, { id: 'cd', u: 'C', v: 'D', w: 4 },
+      ] }, task: { type: 'postman', start: 'A' }, questionFormat: 'tu_luan',
+    };
+    const source = lines(['Tổng trọng số ban đầu là:', 'S = 6 + 5 + 7 + 4 = 23', 'Tổng trọng số nhỏ nhất của chu trình:', '22 + 4 = 26']);
+    const parsed = parseWork(source, { ...vocab, task: 'postman' });
+    expect(gradeWork(postmanSpec, parsed)).toMatchObject({
+      result: { verdict: 'SAI', firstErrorStep: 1, errorCode: 'SAI_PHEP_TINH' }, firstErrorLines: [1],
+    });
   });
   it('binds every degree and graph-set subject before it creates a claim', () => {
     expect(bodies(['d(A) = 2, d(B) = 3, d(C) = 4'])).toEqual([

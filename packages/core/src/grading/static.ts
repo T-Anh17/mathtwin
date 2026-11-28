@@ -6,7 +6,7 @@ import type { CheckResult } from './result.js';
 import { connectedComponents, oddVertices } from '../graph/basic.js';
 import { compare } from './result.js';
 
-export type StaticClaim = Exclude<ClaimBody, { type: 'dijkstra_init' | 'dijkstra_select' | 'dijkstra_label' | 'nn_step' | 'final_answer' | 'statement' | 'choice' }>;
+export type StaticClaim = Exclude<ClaimBody, { type: 'dijkstra_init' | 'dijkstra_select' | 'dijkstra_label' | 'nn_step' | 'final_answer' | 'statement' | 'choice' | 'postman_base_length' | 'postman_total_length' }>;
 
 export function checkStaticClaim(spec: ProblemSpec, claim: StaticClaim): CheckResult {
   if (claim.type === 'walk') return checkWalkClaim(spec, claim);
