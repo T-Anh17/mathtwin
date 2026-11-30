@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { vocabularyOf, validWorkBox } from '@mathtwin/work';
+import { validWorkBox } from '@mathtwin/work';
+import { sessionVocabulary } from './flow/work-vocabulary.js';
 import type { WorkBox } from '@mathtwin/work';
 import { captureImage, fileDataUrl } from './capture.js';
 import { decodeImage, rotateImageDataUrl } from './images.js';
@@ -64,7 +65,7 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
       let acquired = false;
       try {
         await readers.workActivity?.(true); acquired = true;
-        await readWorkPages({ count: s.workPhotos.length, reader: readers.text, vocab: vocabularyOf(s.spec!), signal: abort.signal,
+        await readWorkPages({ count: s.workPhotos.length, reader: readers.text, vocab: sessionVocabulary(s, s.spec!), signal: abort.signal,
           saved: current.current.workPages ?? [], load, progress: (p) => { if (live) setPage(p); },
           checkpoint: async (reading) => { if (live && !abort.signal.aborted) await onEvent({ type: 'work_page', reading }); } });
         if (live && !abort.signal.aborted) await onEvent({ type: 'work_read', lines: [], ms: 0 });
@@ -165,7 +166,7 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
         : unresolved && photos[unresolved.page] ? <RegionPicker key={unresolved.page} photo={photos[unresolved.page]!} {...(unresolved.suggestedRegion ? { suggestedRegion: unresolved.suggestedRegion } : {})} busy={busy} onDone={(region) => void action(async () => {
           if (!readers || !s.spec) return;
           const abort = new AbortController(); controller.current = abort;
-          const reading = await readWorkRegion(await load(unresolved.page), unresolved, region, readers.text, vocabularyOf(s.spec), abort.signal);
+          const reading = await readWorkRegion(await load(unresolved.page), unresolved, region, readers.text, sessionVocabulary(s, s.spec), abort.signal);
           await onEvent({ type: 'work_page', reading });
           if (s.workPages?.length === s.workPhotos.length && !s.workPages.some((p) => p.page !== reading.page && p.needsRegion))
             await onEvent({ type: 'work_read', lines: [], ms: 0 });

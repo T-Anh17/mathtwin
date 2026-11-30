@@ -21,6 +21,7 @@ export function writtenNumbers(text: string, labels: string[] = []): number[] {
 }
 export function numericValue(text: string, labels: string[] = [], allowWords = false): number | undefined {
   if (/[?]|\b(?:khong|chua|hoac|khoang|hon|kem)\b/u.test(text)) return undefined;
+  if (/\d\s+\d/u.test(text)) return undefined;
   const rhs = text.includes('=') ? text.slice(text.lastIndexOf('=') + 1).trim() : unpad(text);
   if (allowWords) {
     const values = writtenNumbers(text.includes('=') ? rhs : text, labels);
@@ -46,10 +47,15 @@ const subjects: [SubjectKind, RegExp][] = [
   ['shortest_length', /\b(?:duong di ngan nhat|khoang cach ngan nhat)\s+tu\s+\S+\s+den\s+\S+|\bd\([^(),]+,\s*[^()]+\)/gu],
   ['length', /\b(?:duong di co do dai|do dai(?: duong di)?|tong quang duong|tong(?=\s*[:=]))\b/gu],
 ];
-/** Longest non-overlapping noun phrases; only the assertion side supplies topics. */
+/** Longest non-overlapping noun phrases across the entire logical line.
+ * Another subject after '=' must never donate its number to the first subject. */
 function topics(text: string): Subject[] {
-  const lhs = text.includes('=') ? text.slice(0, text.indexOf('=') + 1) : text;
-  const found = subjects.flatMap(([kind, pattern]) => [...lhs.matchAll(pattern)].map((m) => ({ kind, start: m.index, end: m.index + m[0].length, text: m[0] })));
+  const firstEquality = text.indexOf('=');
+  const found = subjects.flatMap(([kind, pattern]) => [...text.matchAll(pattern)].map((m) => ({ kind, start: m.index, end: m.index + m[0].length, text: m[0] })))
+    .filter(subject => firstEquality < 0 || subject.start < firstEquality || subject.kind === 'shortest_length'
+      // A named operand in “total degree = 2 × edge count = …” is part
+      // of the arithmetic expression, rather than an independent equality.
+      || !/[+×·*/-]\s*$/u.test(text.slice(0, subject.start)) && !/^\s*[+×·*/-]/u.test(text.slice(subject.end)));
   const kept: Subject[] = [];
   for (const item of found.sort((a, b) => (b.end - b.start) - (a.end - a.start))) {
     if (!kept.some((k) => item.start < k.end && item.end > k.start)) kept.push(item);
@@ -69,6 +75,16 @@ export function slotClaim(text: string, vocab: WorkVocabulary, context: ProseCon
   // A total of edges denotes weights, never cardinality, including wrapped sums.
   if (subject.kind === 'edges' && /\btong\b/u.test(before)) return undefined;
   const rest = before + ' ' + after;
+  // Cardinality has its own numeric slot. A number elsewhere in a sentence
+  // about vertices (visits, cycles or components) cannot fill it.
+  if (subject.kind === 'vertices' && writtenNumbers(rest, vocab.vertexLabels).length) {
+    const forward = /^(?:so(?: luong)? dinh|\|v\|)$/u.test(subject.text)
+      ? !/\b(?:lan|chu trinh|thanh phan)\b/u.test(after) && numericValue(after, vocab.vertexLabels, true) !== undefined
+      : after.match(/^\s*(?:(?:la|bang)\s*|[:=]\s*)(-?\d+(?:[.,]\d+)?)\s*$/u);
+    const reverse = before.match(/(?:^|\bco\s+)(\d+)\s*$/u)
+      || /^so(?: luong)? dinh$/u.test(subject.text) && numericValue(before) !== undefined;
+    if (!forward && !reverse || reverse && after.trim()) return undefined;
+  }
   // “Mỗi đỉnh ... bậc 4” describes degrees, not a four-vertex graph.
   if (subject.kind === 'vertices' && /\bbac\b/u.test(after)) return undefined;
   const afterNumbers = writtenNumbers(after, vocab.vertexLabels);
@@ -90,7 +106,8 @@ export function slotClaim(text: string, vocab: WorkVocabulary, context: ProseCon
       return [{ type: 'shortest_length', from: oneLabel(pair[1]!, vocab.vertexLabels), to: oneLabel(pair[2]!, vocab.vertexLabels), value }];
     }
     if (subject.kind === 'length') return context.walk ? [{ type: 'length', vertices: [...context.walk], value }]
-      : context.lastGradingLine && ['shortest_path', 'tsp', 'postman'].includes(vocab.task) ? [{ type: 'final_answer', value }] : undefined;
+      : context.lastGradingLine && (['shortest_path', 'tsp'].includes(vocab.task)
+        || vocab.task === 'postman' && /^tong\s*[:=]/u.test(text)) ? [{ type: 'final_answer', value }] : undefined;
     const type = subject.kind === 'vertices' ? 'vertex_count' : subject.kind === 'edges' ? 'edge_count' : subject.kind === 'odd' ? 'odd_count' : subject.kind;
     return [{ type, value }];
   }

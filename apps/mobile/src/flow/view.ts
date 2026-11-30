@@ -1,7 +1,8 @@
 import type { ProblemSpec, Solution, SolutionStep } from '@mathtwin/core';
 import { answerText, solutionDisplayText } from '../solution.vi.js';
 import type { WorkGrade, WorkQuestion } from '@mathtwin/work';
-import { parseWork, vocabularyOf, validWorkBox } from '@mathtwin/work';
+import { parseWork, validWorkBox } from '@mathtwin/work';
+import { sessionVocabulary } from './work-vocabulary.js';
 import type { ErrorMark, GraphHighlight, ResultData } from '../product-types.js';
 import type { Session } from './types.js';
 import { graphLabels } from '../graph-labels.vi.js';
@@ -84,7 +85,7 @@ export function resultView(s: Session): ResultData {
   }
   if (r?.verdict === 'DUNG') return { ...base, verdict: 'dung', message: display(r.message || m.correct),
     notes: [...new Set([...s.solution.notes, ...r.notes])].map(display), graphHighlight: graphHighlight(s.spec, s.solution, g) };
-  const parsed = parseWork(s.workLines, vocabularyOf(s.spec));
+  const parsed = parseWork(s.workLines, sessionVocabulary(s, s.spec));
   const issues = [...new Set([r?.message ?? m.missing, ...parsed.issues.map((i) => i.message), ...(r?.notes ?? [])])].map(display);
   return { ...base, verdict: 'khong_du_can_cu', message: issues[0]!, issues };
 }

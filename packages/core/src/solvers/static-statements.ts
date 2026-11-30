@@ -5,11 +5,12 @@ import { checkWalk } from '../graph/walk.js';
 import { analyzeEuler } from './euler.js';
 import { solveHamilton } from './hamilton.js';
 import { solveDijkstra } from './dijkstra.js';
+import { checkEducational } from '../grading/educational.js';
 
 export type StaticStatementCheck = Exclude<StatementCheck, {
   type: 'length' | 'dijkstra_label' | 'nn_step' | 'postman_duplicate';
 }>;
-export interface StatementEvaluation { value: boolean; facts: Record<string, unknown> }
+export interface StatementEvaluation { value: boolean | null; facts: Record<string, unknown> }
 
 /** A tour predicate checks this particular tour, independently of a reference tour. */
 function checkTour(graph: Graph, check: Extract<StatementCheck, { type: 'walk' }>): StatementEvaluation {
@@ -53,6 +54,10 @@ function checkTour(graph: Graph, check: Extract<StatementCheck, { type: 'walk' }
 export function evaluateStaticStatement(graph: Graph, check: StaticStatementCheck): StatementEvaluation {
   const compare = (expected: number | boolean, got: number | boolean): StatementEvaluation => ({ value: expected === got, facts: { expected, got } });
   switch (check.type) {
+    case 'postman_pairing': case 'vertex_parity': case 'reachable': case 'no_edge_between': case 'unit_conversion': case 'arithmetic': {
+      const result = checkEducational(graph, check);
+      return { value: result.status === 'skip' || result.status === 'confirm' ? null : result.status === 'pass', facts: result.facts };
+    }
     case 'vertex_count': return compare(graph.vertices.length, check.value);
     case 'edge_count': return compare(graph.edges.length, check.value);
     case 'degree': return { ...compare(degree(graph, check.v), check.value), facts: { vertex: check.v, expected: degree(graph, check.v), got: check.value } };
@@ -86,7 +91,13 @@ export function evaluateStaticStatement(graph: Graph, check: StaticStatementChec
     }
     case 'theorem': {
       const analysis = analyzeHamilton(graph);
-      return { ...compare(analysis[check.name].holds, check.holds), facts: { expected: analysis[check.name].holds, got: check.holds, applicable: analysis[check.name].applicable, neighborCounts: analysis.neighborCounts } };
+      const bounds = check.name === 'dirac' ? Object.values(analysis.neighborCounts)
+        : graph.vertices.flatMap((u, i) => graph.vertices.slice(i + 1).filter(v => !graph.edges.some(e => e.u === u.id && e.v === v.id || e.u === v.id && e.v === u.id))
+          .map(v => analysis.neighborCounts[u.id]! + analysis.neighborCounts[v.id]!));
+      const boundValid = check.threshold === undefined || bounds.every(value => value >= check.threshold!);
+      const expected = check.threshold === undefined ? analysis[check.name].holds : boundValid;
+      return { value: expected === check.holds, facts: { expected, got: check.holds, applicable: analysis[check.name].applicable, neighborCounts: analysis.neighborCounts,
+        ...(check.threshold === undefined ? {} : { boundValid, writtenThreshold: check.threshold, minimumBound: bounds.length ? Math.min(...bounds) : null }) } };
     }
     case 'walk': {
       if (check.kind === 'tsp_tour' || check.kind === 'postman_tour') return checkTour(graph, check);

@@ -13,3 +13,4 @@ export { solve } from './solve.js';
 export { grade } from './grade.js';
 export { evaluateStatement, solveStatements } from './solvers/statements.js';
 export type { StatementTruth, StatementsAnswer, StatementsSolution } from './solvers/statements.js';
+export { arithmeticValue, conversionFactors, conversionUnits } from './grading/educational.js';

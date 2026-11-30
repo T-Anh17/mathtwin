@@ -5,12 +5,14 @@ import { fail, pass, skip } from './result.js';
 import type { CheckResult } from './result.js';
 import { connectedComponents, oddVertices } from '../graph/basic.js';
 import { compare } from './result.js';
+import { checkEducational } from './educational.js';
 
 export type StaticClaim = Exclude<ClaimBody, { type: 'dijkstra_init' | 'dijkstra_select' | 'dijkstra_label' | 'nn_step' | 'final_answer' | 'statement' | 'choice' | 'postman_base_length' | 'postman_total_length' | 'postman_route_length' }>;
 
 export function checkStaticClaim(spec: ProblemSpec, claim: StaticClaim): CheckResult {
   if (claim.type === 'walk') return checkWalkClaim(spec, claim);
   switch (claim.type) {
+    case 'postman_pairing': case 'vertex_parity': case 'reachable': case 'no_edge_between': case 'unit_conversion': case 'arithmetic': return checkEducational(spec.graph, claim);
     case 'loop_count': return compare(spec.graph.edges.filter((e) => e.u === e.v).length, claim.value, 'SAI_PHEP_TINH');
     case 'odd_count': return compare(oddVertices(spec.graph).length, claim.value, 'SAI_PHEP_TINH');
     case 'component_count': return compare(connectedComponents(spec.graph).length, claim.value, 'SAI_PHEP_TINH');

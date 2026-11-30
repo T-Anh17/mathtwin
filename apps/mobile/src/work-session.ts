@@ -1,11 +1,14 @@
-import { applyWorkAnswers, gradeWork, parseWork, vocabularyOf } from '@mathtwin/work';
+import { applyWorkAnswers, gradeWork, createWorkParser, vocabularyOf } from '@mathtwin/work';
 import type { ProblemSpec } from '@mathtwin/core';
 import type { WorkAnswer, WorkLine, WorkQuestion } from '@mathtwin/work';
 
 /** Shared by the sample UI and benchmark; no reader, storage or asynchronous work. */
+const workParsers = new WeakMap<ProblemSpec, ReturnType<typeof createWorkParser>>();
 export function reviewWork(spec: ProblemSpec, lines: WorkLine[], answers: WorkAnswer[] = []) {
   const updated = applyWorkAnswers(lines, answers);
-  const parsed = parseWork(updated, vocabularyOf(spec));
+  let parser = workParsers.get(spec);
+  if (!parser) { parser = createWorkParser(); workParsers.set(spec, parser); }
+  const parsed = parser(updated, vocabularyOf(spec, updated.filter(line => line.region === 'question').map(line => line.text)));
   return { lines: updated, parsed, grade: gradeWork(spec, parsed) };
 }
 export type WorkReview = ReturnType<typeof reviewWork>;

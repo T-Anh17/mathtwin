@@ -126,7 +126,10 @@ describe('R2: subject slots and paraphrases prepared before the rewrite', () => 
     expect(grade(texts, spec).result.verdict).toBe('DUNG');
     expect(grade([text.replace(/K$/u, 'L'), ...texts.slice(1)], spec).result.verdict).not.toBe('DUNG');
   });
-  it.each(['K-L; N-M', 'Chu trình Euler xuất phát từ N', 'M và N là hai đỉnh bậc lẻ nên không có đường đi Euler'])('keeps unsupported segments or assertions unchecked: %s', (text) => expect(parse([text], path).unchecked).toContain(0));
+  it.each(['K-L; N-M', 'Chu trình Euler xuất phát từ N'])('keeps unsupported segments or assertions unchecked: %s', (text) => expect(parse([text], path).unchecked).toContain(0));
+  it('grades the now-supported parity premise and its incorrect Euler conclusion', () => {
+    bad(['M và N là hai đỉnh bậc lẻ nên không có đường đi Euler'], path, 0, 'SAI_DIEU_KIEN');
+  });
   it.each(['Mọi đỉnh đều bậc chẵn và K là đỉnh cô lập', 'Các đỉnh đều bậc chẵn (nhưng K có bậc 0)', 'Mọi đỉnh đều bậc chẵn nhưng chưa liên thông'])('does not erase a sibling assertion after even parity: %s', (text) => expect(parse([text]).unchecked).toContain(0));
   it.each([
     ['Lộ trình 6: K-L-M-N-K=7+8+6+10=31; Lộ trình 8: K-M-L-N-K=9+8+12+10=39'],

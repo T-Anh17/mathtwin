@@ -11,15 +11,17 @@ import { gradeTemplates } from './explain/templates.vi.js';
 import { degrees } from './graph/basic.js';
 import { solveHamilton } from './solvers/hamilton.js';
 import { checkRouteSum, checkWrittenTerms } from './grading/written-sums.js';
+import { conversionFactors } from './grading/educational.js';
 
 /** Grade ordered assertions, preserving the first failure and recovering true state. */
-export function grade(spec: ProblemSpec, claims: Claim[], opts: { confThreshold?: number } = {}): GradeResult {
+export function grade(spec: ProblemSpec, claims: Claim[], opts: { confThreshold?: number; calculationInputs?: readonly number[] } = {}): GradeResult {
   const threshold = opts.confThreshold ?? 0.85;
   if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) throw new RangeError(gradeTemplates.invalidThreshold);
   const solution: Solution = solve(spec);
   const sorted = [...claims].sort((a, b) => a.step - b.step);
-  const check = createClaimChecker(spec, sorted, solution);
+  const check = createClaimChecker(spec, sorted, solution, opts.calculationInputs);
   const notes = [...solution.notes];
+  if (claims.some(c => c.type === 'unit_conversion' || c.type === 'arithmetic')) notes.push(gradeTemplates.calculationNote);
   let first: GradeResult | undefined;
   let usable = 0;
   for (const [index, claim] of sorted.entries()) {
@@ -32,7 +34,7 @@ export function grade(spec: ProblemSpec, claims: Claim[], opts: { confThreshold?
     if (result.status === 'pass') continue;
     const items = result.status === 'confirm' ? [result.item] : relevantUncertainty(spec, claim, (variant) => {
       const prefix = sorted.slice(0, index + 1);
-      const variantCheck = createClaimChecker(variant, prefix, solve(variant));
+      const variantCheck = createClaimChecker(variant, prefix, solve(variant), opts.calculationInputs);
       let last: CheckResult | undefined;
       for (const previous of prefix) last = variantCheck(previous);
       return last?.status === 'pass';
@@ -58,10 +60,11 @@ export function grade(spec: ProblemSpec, claims: Claim[], opts: { confThreshold?
 }
 
 /** Shared by normal grading and counterfactual replay; never processes uncertainty. */
-function createClaimChecker(spec: ProblemSpec, sorted: Claim[], solution: Solution): (claim: Claim) => CheckResult {
+function createClaimChecker(spec: ProblemSpec, sorted: Claim[], solution: Solution, calculationInputs?: readonly number[]): (claim: Claim) => CheckResult {
   const source = spec.task.type === 'shortest_path' ? spec.task.from : sorted.find((c) => c.type === 'dijkstra_init')?.source;
   const algorithm = new AlgorithmChecker(spec, source !== undefined && algorithmConfusionModes(spec.graph, sorted, source).length > 0);
-  return (claim: Claim): CheckResult => {
+  const numbers = new Set<number>([...conversionFactors, ...(calculationInputs ?? [])]);
+  const check = (claim: Claim): CheckResult => {
     switch (claim.type) {
       case 'dijkstra_init': case 'dijkstra_select': case 'dijkstra_label': case 'nn_step': case 'postman_duplicate': return algorithm.check(claim);
       case 'postman_route_length': {
@@ -125,6 +128,19 @@ function createClaimChecker(spec: ProblemSpec, sorted: Claim[], solution: Soluti
       }
       default: return checkStaticClaim(spec, claim);
     }
+  };
+  return claim => {
+    if (calculationInputs !== undefined && (claim.type === 'arithmetic' || claim.type === 'unit_conversion')) {
+      const required = claim.type === 'arithmetic' ? [...claim.expression.matchAll(/\d+(?:[.,]\d+)?/gu)].map(m => Number(m[0].replace(',', '.'))) : [claim.from.value];
+      const missing = required.filter(value => !numbers.has(value));
+      if (missing.length) return { status: 'confirm', item: `claim.${claim.type}`, facts: { reason: 'unknown_constant', missing } };
+    }
+    const result = check(claim);
+    if (result.status === 'pass') {
+      if ('value' in claim && typeof claim.value === 'number') numbers.add(claim.value);
+      if (claim.type === 'unit_conversion') numbers.add(claim.to.value);
+    }
+    return result;
   };
 }
 

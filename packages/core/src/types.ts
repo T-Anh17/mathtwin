@@ -53,6 +53,12 @@ export interface ClaimBase {
 }
 export type Claim = ClaimBase & ClaimBody;
 export type ClaimBody =
+  | { type: 'postman_pairing'; pairs: [VertexId, VertexId][]; terms?: number[]; value: number; chosen?: boolean }
+  | { type: 'vertex_parity'; vertices: VertexId[]; parity: 'odd' | 'even'; exclusive?: boolean }
+  | { type: 'reachable'; from: VertexId; vertices: VertexId[]; value: boolean; exclusive?: boolean }
+  | { type: 'no_edge_between'; a: VertexId[]; b: VertexId[] }
+  | { type: 'unit_conversion'; from: { value: number; unit: string }; to: { value: number; unit: string } }
+  | { type: 'arithmetic'; expression: string; value: number; approx?: boolean }
   | { type: 'vertex_list'; vertices: VertexId[] }
   | { type: 'edge_list'; edges: { u: VertexId; v: VertexId }[] }
   | { type: 'loop_count'; value: number }
@@ -66,7 +72,8 @@ export type ClaimBody =
   | { type: 'connected'; value: boolean }
   | { type: 'euler_exists'; kind: 'path' | 'circuit'; value: boolean }
   | { type: 'hamilton_exists'; kind: 'path' | 'cycle'; value: boolean; reason?: 'dirac' | 'ore' | 'degree1' | 'forced_edges' | 'found' }
-  | { type: 'theorem'; name: 'dirac' | 'ore'; holds: boolean }
+  /** With threshold, assert the written degree bound; without it, the theorem's standard condition. */
+  | { type: 'theorem'; name: 'dirac' | 'ore'; holds: boolean; threshold?: number }
   | { type: 'walk'; kind: 'path' | 'euler_path' | 'euler_circuit' | 'hamilton_path' | 'hamilton_cycle' | 'tsp_tour' | 'postman_tour'; vertices: VertexId[]; edgeIds?: string[] }
   | { type: 'length'; vertices: VertexId[]; value: number; terms?: number[] }
   | { type: 'dijkstra_init'; source: VertexId }

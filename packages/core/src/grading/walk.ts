@@ -13,12 +13,13 @@ export function checkWalkClaim(spec: ProblemSpec, claim: Extract<ClaimBody, { ty
   }
   if ((task.type === 'euler' && claim.kind.startsWith('euler_'))
     || (task.type === 'hamilton' && claim.kind.startsWith('hamilton_'))
-    || (task.type === 'tsp' && claim.kind === 'tsp_tour')
     || (task.type === 'postman' && claim.kind === 'postman_tour')) {
     if (task.start !== undefined) constraints.start = task.start;
     if (task.type === 'hamilton' && task.end !== undefined) constraints.end = task.end;
   }
   const kind = claim.kind === 'tsp_tour' || claim.kind === 'postman_tour' ? 'path' : claim.kind;
+  // Candidate TSP cycles are independent feasibility assertions. Chosen final
+  // answers and nearest-neighbor steps still enforce the requested start.
   const result = checkWalk(graph, { ...claim, kind }, constraints);
   if (!result.ok) {
     const facts = { ...result.facts, reason: result.reason, ...(result.index === undefined ? {} : { index: result.index }) };

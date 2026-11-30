@@ -5,6 +5,9 @@ import { workMessages } from './messages.vi.js';
 import { readingConfidence } from './parse/confidence.js';
 import { parseWork } from './parse/index.js';
 import { vocabularyOf } from './vocabulary.js';
+import { parsePrimary } from './parse/primary.js';
+import { hasWrittenLabel } from './parse/prose.js';
+import { language } from './parse/text.js';
 
 /** Display labels become core ids only at this grading boundary. */
 function coreClaim(spec: ProblemSpec, claim: Claim): Claim {
@@ -17,11 +20,40 @@ function coreClaim(spec: ProblemSpec, claim: Claim): Claim {
     return value;
   };
   switch (claim.type) {
+    case 'postman_pairing': return { ...claim, pairs: claim.pairs.map(([a, b]) => [id(a), id(b)]) };
+    case 'vertex_parity': return { ...claim, vertices: claim.vertices.map(id) };
+    case 'reachable': return { ...claim, from: id(claim.from), vertices: claim.vertices.map(id) };
+    case 'no_edge_between': return { ...claim, a: claim.a.map(id), b: claim.b.map(id) };
     case 'dijkstra_init': return { ...claim, source: id(claim.source) };
     case 'dijkstra_select': case 'degree': return { ...claim, v: id(claim.v) };
     case 'dijkstra_label': return { ...claim, v: id(claim.v), ...(claim.via ? { via: id(claim.via) } : {}) };
     case 'nn_step': case 'shortest_length': return { ...claim, from: id(claim.from), to: id(claim.to) };
-    case 'postman_duplicate': case 'vertex_list': case 'odd_vertices': case 'walk': case 'length': return { ...claim, vertices: claim.vertices.map(id) };
+    case 'walk': {
+      const used = new Set<string>();
+      const nameOf = (ref: string): string | undefined => {
+        try { const value: unknown = JSON.parse(ref); return typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string' ? value.name : undefined; }
+        catch { return undefined; }
+      };
+      const edgeIds = claim.edgeIds?.map((ref, i) => {
+        const u = id(claim.vertices[i]!), v = id(claim.vertices[i + 1]!);
+        const name = nameOf(ref);
+        const implicit = ref === JSON.stringify([claim.vertices[i], claim.vertices[i + 1]]);
+        const matches = spec.graph.edges.filter(e => ((e.u === u && e.v === v) || (e.u === v && e.v === u))
+          && (implicit || (name === undefined ? e.id === ref : e.name === name)));
+        const reserved = new Set(claim.edgeIds!.slice(i + 1).flatMap((future, offset) => {
+          const futureName = nameOf(future);
+          if (futureName === undefined) return [future];
+          const a = id(claim.vertices[i + offset + 1]!), b = id(claim.vertices[i + offset + 2]!);
+          const named = spec.graph.edges.filter(e => e.name === futureName && ((e.u === a && e.v === b) || (e.u === b && e.v === a)));
+          return named.length === 1 ? [named[0]!.id] : [];
+        }));
+        const edge = matches.find(e => !used.has(e.id) && (!implicit || !reserved.has(e.id))) ?? matches.find(e => !used.has(e.id)) ?? matches[0];
+        if (edge) used.add(edge.id);
+        return edge?.id ?? ref;
+      });
+      return { ...claim, vertices: claim.vertices.map(id), ...(edgeIds ? { edgeIds } : {}) };
+    }
+    case 'postman_duplicate': case 'vertex_list': case 'odd_vertices': case 'length': return { ...claim, vertices: claim.vertices.map(id) };
     case 'edge_list': return { ...claim, edges: claim.edges.map((e) => ({ u: id(e.u), v: id(e.v) })) };
     case 'final_answer': return { ...claim, value: answer(claim.value) };
     default: return claim;
@@ -36,15 +68,26 @@ export function lineCarriesClaim(lines: WorkLine[], index: number, vocab: WorkVo
     const { strikeScore: _score, strokeBand: _band, strikeQuestion: _question, skipped: _skipped, ...plain } = line;
     return { ...plain, region: line.region === 'table' ? 'table' : 'solution', struck: false };
   });
+  if (opts.unchecked) {
+    // The region audit asks only whether *some* literal reading carries content.
+    // Candidate metadata for every other line cannot change that existential
+    // answer. Check each reading of the promoted line once, without recursively
+    // rebuilding all alternative lists for the whole page.
+    const target = trial.find(line => line.index === index);
+    return [...new Set([target?.text ?? '', ...(target?.alternatives ?? [])])].some(text => {
+      const parsed = parsePrimary(trial.map(line => line.index === index ? { ...line, text } : line), vocab);
+      return parsed.steps.some(step => step.lines.includes(index)) || parsed.unchecked.includes(index);
+    });
+  }
   const parsed = parseWork(trial, vocab);
-  return parsed.steps.some((step) => step.lines.includes(index)) || opts.unchecked === true && parsed.unchecked.includes(index);
+  return parsed.steps.some((step) => step.lines.includes(index));
 }
 
 /** Rule 5 of phase 5: lines excluded from the working that would carry a claim must be asked about. */
-export function regionQuestionLines(spec: ProblemSpec, source: WorkLine[]): WorkLine[] {
+export function regionQuestionLines(spec: ProblemSpec, source: WorkLine[], relevant: (index: number) => boolean = () => true): WorkLine[] {
   const order = (a: WorkLine, b: WorkLine): number => a.page - b.page || a.index - b.index;
   const firstSolution = [...source].sort(order).find((line) => line.region === 'solution' || line.region === 'table');
-  const candidates = source.filter((line) => !line.regionConfirmed && !line.skipped && !line.missing && !line.struck
+  const candidates = source.filter((line) => relevant(line.index) && !line.regionConfirmed && !line.skipped && !line.missing && !line.struck
     && (line.region === 'question' || line.region === 'figure') && (
       // (a) moved out of B's working label by the user's crop;
       line.regionSource === 'user'
@@ -56,7 +99,7 @@ export function regionQuestionLines(spec: ProblemSpec, source: WorkLine[]): Work
 }
 
 export function gradeWork(spec: ProblemSpec, parsed: ParsedWork, opts?: { confThreshold?: number }): WorkGrade {
-  const result = grade(spec, parsed.steps.map((s) => coreClaim(spec, s.claim)), opts);
+  const result = grade(spec, parsed.steps.map((s) => coreClaim(spec, s.claim)), { ...opts, calculationInputs: parsed.calculationInputs ?? [] });
   const first = parsed.steps.find((s) => s.claim.step === result.firstErrorStep);
   const source = parsed.sourceLines ?? [];
   const question = (kind: WorkQuestion['kind'], indices: number[], step?: ParsedStep): WorkQuestion => {
@@ -99,11 +142,23 @@ export function gradeWork(spec: ProblemSpec, parsed: ParsedWork, opts?: { confTh
   };
   const threshold = opts?.confThreshold ?? 0.85;
   const relevant = (indices: number[]): boolean => !first || indices.some((line) => first.lines.some((index) => line === index || before(line, index)));
-  const regionLines = regionQuestionLines(spec, source).filter((line) => relevant([line.index]));
+  const regionLines = regionQuestionLines(spec, source, index => relevant([index]));
   // A doubtful earlier action may change all subsequent state, even if core accepts it.
   const uncertain = parsed.steps.filter((step) => (step.claim.conf ?? 1) < threshold && relevant(step.lines));
   const struck = new Set(parsed.issues.filter((issue) => issue.code === 'struck_uncertain').flatMap((issue) => issue.lines ?? []));
   const unchecked = [...new Set(parsed.unchecked)].filter((line) => struck.has(line) || relevant([line]));
+  // A skipped update is missing algorithm state, not evidence that subsequent
+  // actions used the old state. Request edited text; another skip cannot settle it.
+  const stateDependent = first && (['nn_step', 'dijkstra_label', 'dijkstra_select'].includes(first.claim.type)
+    || first.claim.type === 'walk' && ['tsp_tour', 'postman_tour'].includes(first.claim.kind));
+  const skippedState = result.verdict === 'SAI' && stateDependent ? source.filter(line => line.skipped && relevant([line.index])
+    && [line.text, ...line.alternatives].some(text => /\b(?:khoanh|chon|nhan|gan nhat|di (?:den|toi))\b/u.test(language(text, spec.graph.vertices.map(v => v.label)))
+      || /\d/u.test(text) && hasWrittenLabel(text, vocabularyOf(spec)))) : [];
+  if (skippedState.length) {
+    const { errorCode: _errorCode, ...rest } = output.result;
+    output.result = { ...rest, verdict: 'CAN_XAC_NHAN', message: workMessages.confirm_unparsed };
+    output.questions.push(...skippedState.map(line => question('reading', [line.index])));
+  }
   if (unchecked.length || uncertain.length) {
     const { errorCode: _errorCode, ...rest } = result;
     output.result = { ...rest, verdict: 'CAN_XAC_NHAN', message: workMessages.confirm_unparsed };

@@ -2,7 +2,7 @@ export type * from './types.js';
 export { vocabularyOf } from './vocabulary.js';
 export { lostDiacritics, inspectLostDiacritics } from './diacritics.js';
 export { compareWork, claimKey } from './compare.js';
-export { parseWork } from './parse/index.js';
+export { parseWork, createWorkParser } from './parse/index.js';
 export { gradeWork, lineCarriesClaim, regionQuestionLines } from './grade.js';
 export { applyWorkAnswers } from './answers.js';
 export { detectStrikes, STRIKE_NO, STRIKE_YES } from './strikes.js';

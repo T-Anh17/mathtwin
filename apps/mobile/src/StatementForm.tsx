@@ -5,6 +5,12 @@ import { problemVi as m } from './problem.vi.js';
 type Item = Extract<Task, { type: 'statements' }>['items'][number];
 function defaultCheck(type: StatementCheck['type']): StatementCheck {
   switch (type) {
+    case 'postman_pairing': return { type, pairs: [], value: 0 };
+    case 'vertex_parity': return { type, vertices: [], parity: 'odd' };
+    case 'reachable': return { type, from: '', vertices: [], value: true };
+    case 'no_edge_between': return { type, a: [], b: [] };
+    case 'unit_conversion': return { type, from: { value: 0, unit: 'm' }, to: { value: 0, unit: 'km' } };
+    case 'arithmetic': return { type, expression: '0', value: 0 };
     case 'vertex_count': case 'edge_count': case 'degree_sum': return { type, value: 0 };
     case 'degree': return { type, v: '', value: 0 };
     case 'odd_vertices': case 'postman_duplicate': return { type, vertices: [] };

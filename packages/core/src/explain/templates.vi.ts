@@ -73,6 +73,7 @@ function gradeHamilton(f: Record<string, unknown>): string {
 }
 
 export const gradeTemplates = {
+  calculationNote: 'Phần đổi đơn vị/thời gian chỉ kiểm phép tính và số lấy từ đề.',
   invalidThreshold: 'Ngưỡng tin cậy phải là số hữu hạn trong khoảng từ 0 đến 1.',
   correct: 'Các mệnh đề kiểm tra được đều đúng và các bước đã nêu đều hợp lệ.',
   insufficient: 'Chưa có mệnh đề đủ dữ kiện để kiểm tra. Cần bổ sung bài làm hoặc nhập lại dữ liệu còn thiếu.',
@@ -103,6 +104,9 @@ export const gradeTemplates = {
     const comparison = `${gradeSubject(facts)} đúng là ${gradeValue(facts.displayExpected)}, bài ghi ${gradeValue(facts.displayGot)}`;
     switch (code) {
       case 'SAI_PHEP_TINH':
+        if (facts.claimType === 'vertex_parity') return prefix + `đỉnh ${facts.vertexLabel} có bậc ${facts.degree}, không phải bậc ${facts.expected === 'odd' ? 'lẻ' : 'chẵn'} như bài viết. Hãy đếm lại các cạnh tại đỉnh này, kể cả khuyên.`;
+        if (facts.claimType === 'postman_pairing') return prefix + (facts.fromLabel ? `khoảng cách ngắn nhất từ ${facts.fromLabel} đến ${facts.toLabel}` : 'tổng khoảng cách của cách ghép') + ` đúng là ${gradeValue(facts.expected)}, bài ghi ${gradeValue(facts.got)}. Hãy kiểm tra từng khoảng cách rồi cộng lại.`;
+        if (facts.claimType === 'arithmetic' || facts.claimType === 'unit_conversion') return prefix + `kết quả phép tính đúng là ${gradeValue(facts.expected)}, bài ghi ${gradeValue(facts.got)}. Hãy tính lại phép toán hoặc hệ số đổi đơn vị.`;
         if (facts.claimType === 'vertex_list') return prefix + comparison + '. Hãy đối chiếu tập đỉnh, liệt kê mỗi đỉnh đúng một lần.';
         if (facts.claimType === 'dijkstra_label' && facts.candidate !== undefined) {
           const sum = `tại ${facts.vertexLabel}, n(${facts.viaLabel}) + w(${pair}) = ${facts.nVia ?? facts.viaDistance} + ${facts.w ?? facts.weight} = ${facts.candidate}`;
@@ -112,6 +116,7 @@ export const gradeTemplates = {
         }
         return prefix + comparison + '. Hãy tính lại từ các cạnh và trọng số đã cho.';
       case 'SAI_DIEU_KIEN':
+        if (facts.claimType === 'theorem' && facts.boundValid === false) return prefix + `ngưỡng bậc ghi là ${facts.writtenThreshold}, nhưng giá trị nhỏ nhất thực tế là ${facts.minimumBound}. Hãy kiểm tra lại các bậc được so sánh.`;
         if (facts.claimType === 'hamilton_exists' || facts.claimType === 'theorem') return prefix + gradeHamilton(facts);
         if (facts.claimType === 'euler_exists') return prefix + `phần có cạnh có ${facts.componentCount} thành phần liên thông và ${facts.oddCount} đỉnh bậc lẻ (${gradeValue(facts.oddVertexLabels)}). `
           + 'Chu trình Euler cần phần có cạnh liên thông và mọi bậc chẵn; đường đi Euler cho phép đúng hai đỉnh bậc lẻ. Hãy xét lại điều kiện của loại đường đề yêu cầu.';
@@ -119,6 +124,7 @@ export const gradeTemplates = {
         if (facts.claimType === 'dijkstra_init') return prefix + 'đã khoanh các đỉnh nên không được khởi tạo lại giữa lượt chạy. Hãy tiếp tục từ các nhãn đã cố định.';
         return prefix + `dãy đi có ${gradeValue(facts.got)} đỉnh phân biệt, cần ít nhất ${gradeValue(facts.minimum)} để tạo chu trình. Hãy kiểm tra lại điều kiện của loại đường.`;
       case 'BO_SOT': {
+        if (facts.claimType === 'vertex_parity') return prefix + `tập đỉnh đúng là ${gradeValue(facts.displayExpected)}, bài ghi ${gradeValue(facts.displayGot)}. Hãy liệt kê đúng và đủ các đỉnh có tính chẵn lẻ đã nêu.`;
         if (facts.claimType === 'vertex_list') return prefix + comparison + '. Hãy bổ sung các đỉnh còn thiếu.';
         if (facts.claimType === 'edge_list') return prefix + comparison + '. Hãy bổ sung các cạnh còn thiếu, kể cả cạnh song song và khuyên.';
         if (facts.claimType === 'odd_vertices') {
@@ -154,10 +160,13 @@ export const gradeTemplates = {
           : `từ ${facts.fromLabel}, bài chọn ${gradeValue(facts.displayGot)} với trọng số ${gradeValue(facts.chosenWeight)}; phải chọn ${gradeValue(facts.displayExpected)} với trọng số nhỏ nhất ${gradeValue(facts.minimumWeight)} trong các đỉnh chưa thăm. Hãy chọn lại láng giềng gần nhất.`);
         return prefix + comparison + '. Hãy chọn lại cặp lẻ hoặc cạnh có chi phí nhỏ nhất hợp lệ.';
       case 'KET_LUAN_KHONG_SUY_RA':
+        if (facts.claimType === 'reachable') return prefix + `tập đỉnh đi tới được từ ${facts.fromLabel} không khớp bài viết. Tập đúng cho khẳng định này là ${gradeValue(facts.displayExpected)}. Hãy xét các thành phần liên thông.`;
+        if (facts.claimType === 'no_edge_between') return prefix + (facts.edgeLabel ? `cạnh ${facts.edgeLabel} nối hai tập đã nêu. ` : 'Các tập có đỉnh không thuộc đồ thị. ') + 'Hãy kiểm tra lại các đỉnh và cạnh nối hai tập.';
         if (facts.claimType === 'dijkstra_label') return prefix + `nhãn đúng tại ${facts.vertexLabel} là ${gradeValue(facts.displayExpected)}, nhưng ${facts.viaLabel} không phải đỉnh liền trước cho nhãn đó. Hãy truy vết qua một đỉnh cho đúng nhãn này.`;
         if (facts.claimType === 'walk') return prefix + `đường đã nêu có độ dài ${gradeValue(facts.displayGot)}, trong khi độ dài ngắn nhất là ${gradeValue(facts.displayExpected)}. Hãy truy vết lại theo các nhãn ngắn nhất.`;
         return prefix + comparison + '. Hãy sửa kết luận theo kết quả đã kiểm tra.';
       case 'HIEU_SAI_DE':
+        if (facts.claimType === 'postman_pairing') return prefix + `các cặp đã ghi chưa phủ mỗi đỉnh bậc lẻ đúng một lần. Tập đỉnh bậc lẻ là ${gradeValue(facts.displayExpected)}; các đầu mút đã ghép là ${gradeValue(facts.displayGot)}. Hãy ghép hoàn hảo tập đỉnh bậc lẻ.`;
         if (facts.reason === 'written_weight') return prefix + `trọng số cạnh ${gradeValue(facts.edgeLabel)} đúng là ${gradeValue(facts.expected)}, bài chép ${gradeValue(facts.got)}. Hãy kiểm tra số hạng ứng với cạnh này.`;
         if (facts.reason === 'terms_count') return prefix + `cần ${gradeValue(facts.expected)} số hạng, bài có ${gradeValue(facts.got)}. Hãy ghép mỗi cạnh với đúng một trọng số.`;
         if (facts.reason === 'unknown_written_edge' || facts.reason === 'written_edge_coverage' || facts.reason === 'unpaired_odd_vertices' || facts.claimType === 'postman_route_length' && facts.reason === 'missing_edges') return prefix + 'Danh sách cạnh chưa tạo thành hành trình khép kín qua đủ mọi cạnh. Hãy kiểm tra tên cạnh, số lần lặp và các đỉnh bậc lẻ.';
@@ -251,9 +260,12 @@ export const basicTemplates = {
 };
 
 export const statementTemplates = {
+  calculationNote: 'Phần đổi đơn vị/thời gian chỉ kiểm phép tính và số lấy từ đề.',
   result: (id: string, text: string, value: boolean | null): string => `Ý ${id}: “${text}” — ${value === null ? 'Chưa đủ dữ kiện' : value ? 'Đúng' : 'Sai'}.`,
   evidence: (check: StatementCheck, value: boolean | null, facts: Record<string, unknown>): string => {
     switch (check.type) {
+      case 'postman_pairing': case 'vertex_parity': case 'reachable': case 'no_edge_between': case 'unit_conversion': case 'arithmetic':
+        return `Giá trị kiểm tra: ${JSON.stringify(facts.expected ?? facts)}; giá trị đã viết: ${JSON.stringify(facts.got ?? null)}.`;
       case 'vertex_count': return `Số đỉnh thực tế là ${facts.expected}.`;
       case 'edge_count': return `Số cạnh thực tế là ${facts.expected}; khuyên và cạnh song song đều được đếm riêng.`;
       case 'degree': return `Bậc thực tế là ${facts.expected}; mỗi khuyên đóng góp hai vào bậc.`;
@@ -264,7 +276,11 @@ export const statementTemplates = {
       case 'hamilton_exists': return `Kiểm tra chính xác cho thấy ${facts.expected ? 'có' : 'không có'} ${hamiltonName(check.kind)}. `
         + 'Dirac/Ore và quy tắc SGK xét trên đồ thị đơn nền: bỏ khuyên, gộp cạnh song song. '
         + (facts.reasonValid === false ? 'Lý do được nêu không suy ra kết luận: Dirac/Ore chỉ là điều kiện đủ, còn quy tắc bậc và cạnh bắt buộc dành cho chu trình.' : 'Kết luận đã được kiểm tra bằng quy tắc SGK hoặc tìm kiếm đầy đủ.');
-      case 'theorem': return `${check.name === 'dirac' ? 'Dirac' : 'Ore'}: ${facts.expected ? 'thỏa' : 'không thỏa'} trên đồ thị đơn nền (bỏ khuyên, gộp cạnh song song). `
+      case 'theorem': return check.threshold !== undefined
+        ? `${check.name === 'ore' ? 'Tổng bậc của các cặp đỉnh không kề' : 'Bậc của các đỉnh'} được so với ngưỡng ${facts.writtenThreshold}. `
+          + (facts.minimumBound === null ? 'Không có đối tượng cần so sánh.' : `Giá trị nhỏ nhất là ${facts.minimumBound}, ${facts.expected ? 'đạt' : 'không đạt'} ngưỡng đã viết.`)
+          + ' Điều này chỉ kiểm tra bất đẳng thức đã ghi; áp dụng định lý cần kiểm tra điều kiện chuẩn riêng.'
+        : `${check.name === 'dirac' ? 'Dirac' : 'Ore'}: ${facts.expected ? 'thỏa' : 'không thỏa'} trên đồ thị đơn nền (bỏ khuyên, gộp cạnh song song). `
         + (facts.applicable ? 'Đây chỉ là điều kiện đủ cho chu trình Hamilton.' : 'Không đủ số đỉnh để áp dụng định lý.');
       case 'walk': return value ? 'Dãy đi đã cho thỏa các yêu cầu về cạnh, đỉnh và việc khép kín của loại đường được nêu.'
         : 'Dãy đi đã cho không thỏa yêu cầu. Cần kiểm tra từng cạnh, số lần đi qua đỉnh/cạnh, việc đi đủ và việc quay về điểm đầu theo loại đường được nêu.';

@@ -16,6 +16,12 @@ export function wording(claim: ClaimBody, spec: ProblemSpec, family: WordingFami
   const walk = (ids: string[]): string => ids.map(label).join(' → ');
   const count = family.count;
   switch (claim.type) {
+    case 'postman_pairing': return `TH1: ${claim.pairs.map(([a, b]) => `d ${label(a)},${label(b)}`).join(' + ')} = ${claim.value}`;
+    case 'vertex_parity': return `${claim.exclusive ? 'Chỉ có' : 'Các'} đỉnh ${claim.vertices.map(label).join(', ')} có bậc ${claim.parity === 'odd' ? 'lẻ' : 'chẵn'}`;
+    case 'reachable': return `Từ ${label(claim.from)} ${claim.exclusive ? 'chỉ ' : ''}${claim.value ? '' : 'không '}đi được tới ${claim.vertices.map(label).join(', ')}`;
+    case 'no_edge_between': return `Không có cạnh từ ${claim.a.map(label).join(', ')} sang ${claim.b.map(label).join(', ')}`;
+    case 'unit_conversion': return `${claim.from.value} ${claim.from.unit} = ${claim.to.value} ${claim.to.unit}`;
+    case 'arithmetic': return `${claim.expression} ${claim.approx ? '≈' : '='} ${claim.value}`;
     case 'vertex_count': return count('Số đỉnh', claim.value);
     case 'edge_count': return count('Số cạnh', claim.value);
     case 'loop_count': return count('Số khuyên', claim.value);

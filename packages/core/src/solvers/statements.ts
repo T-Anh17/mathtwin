@@ -13,6 +13,10 @@ export interface StatementsSolution extends Solution {
 
 function statementNote(check: StatementCheck): string {
   switch (check.type) {
+    case 'postman_pairing': return postmanTemplates.note;
+    case 'vertex_parity': return basicTemplates.notes.degree;
+    case 'reachable': case 'no_edge_between': return basicTemplates.notes.connectivity;
+    case 'unit_conversion': case 'arithmetic': return statementTemplates.calculationNote;
     case 'vertex_count': case 'edge_count': return basicTemplates.notes.elements;
     case 'degree': case 'degree_sum': case 'odd_vertices': return basicTemplates.notes.degree;
     case 'connected': return basicTemplates.notes.connectivity;

@@ -44,7 +44,9 @@ describe('N1: original Euler routes and bounded postman lengths', () => {
     ['Quãng đường quay lại điểm R ngắn nhất là RS (5cm)'],
     ['Quãng đường quay lại đỉnh S ngắn nhất là: SR (5 giây)'],
   ])('recognizes the repeated path independently of the postman start: %j', (...text) => {
-    expect(claims(text)[0]).toMatchObject({ type: 'postman_duplicate', vertices: expect.arrayContaining(['R', 'S']) });
+    expect(claims(text)[0]).toMatchObject(text[0]!.includes('ngắn nhất từ')
+      ? { type: 'shortest_length', value: 5 }
+      : { type: 'postman_duplicate', vertices: expect.arrayContaining(['R', 'S']) });
     expect(check(text).result.verdict).toBe('DUNG');
   });
   it('keeps cross-page continuation and numeric source location', () => {

@@ -1,9 +1,11 @@
 import { solve, validateSpec } from '@mathtwin/core';
-import { applyWorkAnswers, gradeWork, parseWork, vocabularyOf } from '@mathtwin/work';
+import { applyWorkAnswers, gradeWork, createWorkParser } from '@mathtwin/work';
+import type { ProblemSpec } from '@mathtwin/core';
 import type { Session, SessionEvent } from './types.js';
 import { sessionVi } from './messages.vi.js';
 import { combinedWorkLines } from './work-reading.js';
 import { taskSuggestion, initialProblem } from './confirmation.js';
+import { sessionVocabulary } from './work-vocabulary.js';
 
 /** Identity and clock belong to the caller, keeping all transitions deterministic. */
 export function createSession(id: string, createdAt: string): Session {
@@ -19,10 +21,13 @@ function clearWork(s: Session): Session {
 
 export interface SessionOperations { solve: typeof solve; gradeWork: typeof gradeWork }
 const operations: SessionOperations = { solve, gradeWork };
+const workParsers = new WeakMap<ProblemSpec, ReturnType<typeof createWorkParser>>();
 
 function regrade(s: Session, ops: SessionOperations): Session {
   if (!s.specConfirmed || !s.spec || !s.solution || !s.workSource || s.stage === 'work_reading' || s.workPages?.some((p) => p.needsRegion)) return s;
-  let workGrade = ops.gradeWork(s.spec, parseWork(s.workLines, vocabularyOf(s.spec)));
+  let parser = workParsers.get(s.spec);
+  if (!parser) { parser = createWorkParser(); workParsers.set(s.spec, parser); }
+  let workGrade = ops.gradeWork(s.spec, parser(s.workLines, sessionVocabulary(s, s.spec)));
   const needsReview = s.workSource === 'photo' && !s.reviewAcknowledged && (workGrade.result.verdict === 'DUNG'
     || workGrade.result.verdict === 'SAI' && !!s.workPages?.some((p) => p.missingLineCheckUnavailable));
   if (workGrade.questions.length || needsReview) {

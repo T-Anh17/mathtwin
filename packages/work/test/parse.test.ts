@@ -159,11 +159,12 @@ describe('prose work parser, batch 3.2', () => {
       { type: 'length', vertices: ['A', 'C', 'B'], value: 9 }, { type: 'length', vertices: ['E', 'D', 'F'], value: 5 },
     ]);
     expect(bodies(['Đường đi ngắn nhất từ D đến A là DBA và có độ dài là 4 + 1 = 5. Các cạnh đi lặp là DB, BA.'], postman)).toEqual([
-      { type: 'walk', kind: 'path', vertices: ['D', 'B', 'A'] }, { type: 'shortest_length', from: 'D', to: 'A', value: 5 },
-      { type: 'postman_duplicate', vertices: ['D', 'B'] }, { type: 'postman_duplicate', vertices: ['B', 'A'] },
+      { type: 'shortest_length', from: 'D', to: 'A', value: 5 },
+      { type: 'length', vertices: ['D', 'B', 'A'], terms: [4, 1], value: 5 },
+      { type: 'postman_duplicate', vertices: ['D', 'B', 'A'] },
     ]);
     expect(bodies(['Các cạnh đi lặp là DB, BA.'], postman)).toEqual([
-      { type: 'postman_duplicate', vertices: ['D', 'B'] }, { type: 'postman_duplicate', vertices: ['B', 'A'] },
+      { type: 'postman_duplicate', vertices: ['D', 'B', 'A'] },
     ]);
   });
   it('keeps a mixed claim line atomic and parses complete compact Dijkstra actions', () => {
@@ -183,7 +184,7 @@ describe('prose work parser, batch 3.2', () => {
     expect(parseWork(lines(['Đồ thị có 4 đỉnh; Số cạnh = ?']), vocab)).toMatchObject({ steps: [], unchecked: [0] });
   });
   it('parses asserted adjacency as an edge walk instead of prose', () => {
-    expect(bodies(['Từ A đi được tới B'], vocab)).toEqual([{ type: 'walk', kind: 'path', vertices: ['A', 'B'] }]);
+    expect(bodies(['Từ A đi được tới B'], vocab)).toEqual([{ type: 'reachable', from: 'A', vertices: ['B'], value: true }]);
     expect(bodies(['A kề với B'], vocab)).toEqual([{ type: 'walk', kind: 'path', vertices: ['A', 'B'] }]);
     expect(bodies(['A nối với B'], vocab)).toEqual([{ type: 'walk', kind: 'path', vertices: ['A', 'B'] }]);
   });
@@ -202,11 +203,11 @@ describe('prose work parser, batch 3.2', () => {
     source[1]!.page = 1; expect(parseWork(source, vocab).steps[0]).toMatchObject({ lines: [0, 1], page: 0, claim: { vertices: ['A', 'B', 'C', 'A'] } }); expect(parseWork(source, vocab).steps[0]!.box).toEqual([10, 20, 200, 40]);
     const multigraph = { ...vocab, vertexLabels: ['A', 'B', 'C', 'D', 'E'], task: 'euler' as const, edgeNames: ['a', 'b'] };
     expect(bodies(['Một chu trình Euler xuất phát từ A là ABaEbBCDEA (đi từ B đến E theo cạnh a, rồi từ E về B theo cạnh b)'], multigraph)).toEqual([
-      { type: 'walk', kind: 'euler_circuit', vertices: ['A', 'B', 'E', 'B', 'C', 'D', 'E', 'A'] },
+      { type: 'walk', kind: 'euler_circuit', vertices: ['A', 'B', 'E', 'B', 'C', 'D', 'E', 'A'], edgeIds: ['["A","B"]', '{"name":"a"}', '{"name":"b"}', '["B","C"]', '["C","D"]', '["D","E"]', '["E","A"]'] },
     ]);
     expect(parseWork(lines(['Chu trình Euler là ABaEbBCDEA']), { ...multigraph, edgeNames: ['b'] })).toMatchObject({ steps: [], unchecked: [0] });
     expect(bodies(['Chu trình Euler là ABaCbDA'], { ...vocab, task: 'euler', edgeNames: ['a', 'b'] })).toEqual([
-      { type: 'walk', kind: 'euler_circuit', vertices: ['A', 'B', 'C', 'D', 'A'] },
+      { type: 'walk', kind: 'euler_circuit', vertices: ['A', 'B', 'C', 'D', 'A'], edgeIds: ['["A","B"]', '{"name":"a"}', '{"name":"b"}', '["D","A"]'] },
     ]);
   });
   it('preserves wrong arithmetic and binds length to the preceding walk', () => {
@@ -310,7 +311,8 @@ describe('prose work parser, batch 3.2', () => {
     expect(quantified.steps).toEqual([]); expect(quantified.ignored).toEqual([{ line: 0, reason: 'prose' }]);
     const distances = parseWork(lines(['d A,B = 3, d A,C = 2', 'd(A, B) + d(C, D) = 6']), postman);
     expect(distances.steps).not.toContainEqual(expect.objectContaining({ type: 'degree' }));
-    expect(distances.unchecked).toEqual([0, 1]);
+    expect(distances.unchecked).toEqual([1]);
+    expect(distances.steps.map(s => s.claim.type)).toEqual(['shortest_length', 'shortest_length']);
   });
   it('uses existing route, length and degree claims for handwritten notation', () => {
     const shortest = { ...vocab, task: 'shortest_path' as const };

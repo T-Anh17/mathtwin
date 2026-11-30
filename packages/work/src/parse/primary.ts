@@ -10,6 +10,7 @@ import { clauseEvidence, readingConfidence, stepConfidence } from './confidence.
 import { strikeUncertain } from '../strikes.js';
 import { parseNarrative } from './narrative.js';
 import type { NumberedRoutes } from './narrative.js';
+import { initialUnderstanding, recordUnderstanding, understandingClaims, tspTable, tourConclusion, inlineConversion } from './understanding.js';
 
 interface ItemPrefix { text: string; statementId?: string; ambiguous: boolean }
 /** Join a wrapped proposition only at a syntactic continuation point. */
@@ -25,7 +26,9 @@ function joinsLogicalLine(previous: WorkLine, next: WorkLine, task: WorkVocabula
   if (/(?:=|\+|×)\s*$/u.test(before)) return /^[\d∞(+\-]/u.test(after);
   if (/[:,]\s*$/u.test(before)) return !/^(?:chu\s+trinh|duong\s+di|hanh\s+trinh)\b/iu.test(language(before, []));
   const folded = language(before, []).trim();
-  if (/\b(?:va|và|la|là|nen|nên|tu|từ|voi|với|cua|của|do|do đó|vì)\s*$/iu.test(folded)) return true;
+  if (/\b(?:va|và|la|là|nen|nên|tu|từ|den|toi|voi|với|cua|của|do|do đó|vì)\s*$/iu.test(folded)) return true;
+  if (/\bco\s*$/u.test(folded) && /^(?:bac\b|\d+\s+bac\b)/u.test(language(after, []))) return true;
+  if (/\bdi qua moi (?:dinh|canh) dung (?:mot|1)\s*$/u.test(folded) && /^lan[.)\s]*$/u.test(language(after, []))) return true;
   return /^(?:→|=|\+|-)(?=\s|[\p{L}\p{N}(])/u.test(after) && /(?:=|\+|×|→|-)\s*[^.]+$/u.test(before);
 }
 /**
@@ -59,13 +62,39 @@ function itemJudgment(text: string, statementId: string | undefined): { body?: C
   return { body: { type: 'statement', id: statementId, value: value === 'dung' || value === 'd' }, remainder: match[2]!.trim() };
 }
 
-export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { confThreshold?: number }): ParsedWork {
+interface PrimaryMemo {
+  dependencies: string; window: number; count: number;
+  delta: ParsedWork; context: ProseContext;
+  understanding: ReturnType<typeof initialUnderstanding>; routes: NumberedRoutes;
+}
+interface Checkpoint {
+  position: number; end: number; state?: string; sizes: number[]; context: ProseContext;
+  understanding: ReturnType<typeof initialUnderstanding>; routes: NumberedRoutes;
+}
+interface PrimarySeed { keys: string[]; parsed: ParsedWork; checkpoints: Checkpoint[]; globals: string }
+export interface PrimaryCache { seed?: PrimarySeed; fingerprints: WeakMap<WorkLine, string>; analysis: Map<string, { ignored?: ParsedWork['ignored'][number]['reason']; table: boolean; grading: boolean }>; vocabulary?: string; entries: Map<string, PrimaryMemo>; complete: Map<string, ParsedWork> }
+export const primaryCache = (): PrimaryCache => ({ entries: new Map(), complete: new Map(), fingerprints: new WeakMap(), analysis: new Map() });
+
+export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { confThreshold?: number }, memo?: PrimaryCache): ParsedWork {
+  const lineKey = (line: WorkLine): string => {
+    const cached = memo?.fingerprints.get(line);
+    if (cached !== undefined) return cached;
+    // Alternatives are orchestrated by parseWork; primary reads only this text.
+    const { alternatives: _alternatives, ...literal } = line;
+    const key = JSON.stringify(literal);
+    memo?.fingerprints.set(line, key);
+    return key;
+  };
+  const completeKey = JSON.stringify([vocab, opts]) + '\0' + lines.map(lineKey).join('\0');
+  const complete = memo?.complete.get(completeKey);
+  if (complete) return complete;
   const parsed: ParsedWork = { steps: [], ignored: [], unchecked: [], issues: [] };
   const context: ProseContext = {};
   const numberedRoutes: NumberedRoutes = new Map();
+  const understanding = initialUnderstanding(vocab);
   const threshold = opts?.confThreshold ?? 0.85;
   const ordered = [...lines].sort((a, b) => a.page - b.page || a.index - b.index);
-  const ignoredReason = (line: WorkLine): ParsedWork['ignored'][number]['reason'] | undefined => {
+  const computeIgnoredReason = (line: WorkLine): ParsedWork['ignored'][number]['reason'] | undefined => {
     if (line.skipped) return 'prose';
     if (line.struck) return 'struck';
     if (line.region === 'question') return 'question';
@@ -77,10 +106,31 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       && !/^[a-z][).:]\s*(?:dung|sai|d|s)(?:$|[\s.;,])/u.test(language(line.text, vocab.vertexLabels))) return 'question';
     return undefined;
   };
+  if (memo) {
+    const vocabulary = JSON.stringify([vocab, threshold]);
+    if (memo.vocabulary !== vocabulary) { memo.entries.clear(); memo.complete.clear(); memo.analysis.clear(); delete memo.seed; memo.vocabulary = vocabulary; }
+  }
+  const analyses = new Map(ordered.map(line => {
+    const key = lineKey(line);
+    let value = memo?.analysis.get(key);
+    if (!value) {
+      const ignored = computeIgnoredReason(line);
+      const grading = !ignored && (line.region === 'table' || gradingContent(line.text, vocab) || (() => {
+        try { return labelList(line.text, vocab.vertexLabels).length >= 2; } catch { return false; }
+      })());
+      value = { ...(ignored ? { ignored } : {}), table: tableLike(line, vocab), grading };
+      if (memo) { if (memo.analysis.size >= 4096) memo.analysis.clear(); memo.analysis.set(key, value); }
+    }
+    return [line, value] as const;
+  }));
+  const ignoredReason = (line: WorkLine) => analyses.get(line)?.ignored;
+  const isTable = (line: WorkLine) => analyses.get(line)!.table;
+  const lastRelevantReverse = [...ordered].reverse().findIndex(next => analyses.get(next)!.grading);
+  const lastRelevant = lastRelevantReverse < 0 ? -1 : ordered.length - lastRelevantReverse - 1;
   const tableLines = new Set<number>();
   for (let start = 0; start < ordered.length;) {
     let end = start;
-    while (end < ordered.length && !ignoredReason(ordered[end]!) && !strikeUncertain(ordered[end]!) && tableLike(ordered[end]!, vocab)) end++;
+    while (end < ordered.length && !ignoredReason(ordered[end]!) && !strikeUncertain(ordered[end]!) && isTable(ordered[end]!)) end++;
     if (end - start >= 3) for (const row of ordered.slice(start, end)) tableLines.add(row.index);
     start = Math.max(start + 1, end);
   }
@@ -98,14 +148,79 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
     parsed.steps.push({ claim: { ...body, step: parsed.steps.length + 1, raw: sources.map((s) => s.text).join('\n'), conf, ...(box ? { box } : {}) },
       lines: sources.map((s) => s.index), page: first.page, ...(box ? { box } : {}), candidates: [body], origin });
     if (body.type === 'walk') context.walk = body.vertices;
+    recordUnderstanding(body, sources.map(s => s.text).join(' '), understanding);
   };
   const pages = new Set(ordered.map((l) => l.page));
   for (let page = 0; page <= Math.max(-1, ...pages); page++) {
     const pageLines = ordered.filter((l) => l.page === page);
     if (!pageLines.length || pageLines.every((l) => ['empty', 'question'].includes(ignoredReason(l) ?? ''))) issue('page_order', pageLines, 'warning');
   }
-  for (let i = 0; i < ordered.length; i++) {
+  const restore = <T extends object>(target: T, value: T): void => {
+    for (const key of Object.keys(target) as (keyof T)[]) delete target[key];
+    Object.assign(target, structuredClone(value));
+  };
+  const globals = JSON.stringify([lastRelevant, [...tableLines], parsed.issues]);
+  const checkpoints: Checkpoint[] = [];
+  let resume = 0;
+  const seed = memo?.seed;
+  const keys = ordered.map(lineKey);
+  const differences = seed && seed.keys.length === ordered.length ? ordered.flatMap((line, index) => keys[index] !== seed.keys[index] ? [index] : []) : [];
+  const lastChanged = differences.at(-1) ?? ordered.length;
+  if (seed && seed.globals === globals && seed.keys.length === ordered.length) {
+    const changed = differences[0] ?? -1;
+    const checkpoint = changed < 0 ? undefined : seed.checkpoints.find(point => point.end > changed);
+    if (checkpoint) {
+      resume = checkpoint.position;
+      parsed.steps = structuredClone(seed.parsed.steps.slice(0, checkpoint.sizes[0]));
+      parsed.ignored = structuredClone(seed.parsed.ignored.slice(0, checkpoint.sizes[1]));
+      parsed.unchecked = seed.parsed.unchecked.slice(0, checkpoint.sizes[2]);
+      parsed.issues = structuredClone(seed.parsed.issues.slice(0, checkpoint.sizes[3]));
+      restore(context, checkpoint.context); restore(understanding, checkpoint.understanding);
+      for (const [key, value] of checkpoint.routes) numberedRoutes.set(key, structuredClone(value));
+    }
+  }
+  for (let i = resume; i < ordered.length; i++) {
+    const position = i;
+    let observedEnd = i + 1;
+    const point: Checkpoint = { position, end: position + 1, sizes: [parsed.steps.length, parsed.ignored.length, parsed.unchecked.length, parsed.issues.length], context, understanding, routes: numberedRoutes };
+    if (memo && !memo.seed) checkpoints.push(point);
+    if (memo && !memo.seed) {
+      point.context = structuredClone(context); point.understanding = structuredClone(understanding); point.routes = structuredClone(numberedRoutes);
+    }
+    const state = JSON.stringify([context, [...numberedRoutes], { ...understanding, numbers: [...understanding.numbers], pairings: [...understanding.pairings] },
+      parsed.steps.some(s => s.claim.type === 'dijkstra_select'), parsed.steps.find(s => s.claim.type === 'dijkstra_init')?.claim, globals]);
+    point.state = state;
+    const tail = seed?.globals === globals && position > lastChanged ? seed.checkpoints.find(saved => saved.position === position && saved.state === state) : undefined;
+    if (tail && seed) {
+      const delta = structuredClone(seed.parsed.steps.slice(tail.sizes[0]));
+      for (const step of delta) { step.claim.step = parsed.steps.length + 1; parsed.steps.push(step); }
+      parsed.ignored.push(...structuredClone(seed.parsed.ignored.slice(tail.sizes[1])));
+      parsed.unchecked.push(...seed.parsed.unchecked.slice(tail.sizes[2]));
+      parsed.issues.push(...structuredClone(seed.parsed.issues.slice(tail.sizes[3]).filter(issue => issue.code !== 'no_solution_lines')));
+      break;
+    }
+    const cacheKey = JSON.stringify([ordered[i]!.index, ordered[i]!.page, state]);
+    const hit = memo?.entries.get(cacheKey);
+    const dependencies = (window: number): string => keys.slice(position, position + window).join('\0');
+    if (hit && dependencies(hit.window) === hit.dependencies) {
+      const delta = structuredClone(hit.delta);
+      for (const step of delta.steps) { step.claim.step = parsed.steps.length + 1; parsed.steps.push(step); }
+      parsed.ignored.push(...delta.ignored); parsed.unchecked.push(...delta.unchecked); parsed.issues.push(...delta.issues);
+      restore(context, hit.context); restore(understanding, hit.understanding);
+      numberedRoutes.clear(); for (const [key, value] of hit.routes) numberedRoutes.set(key, structuredClone(value));
+      point.end = position + hit.window;
+      i += hit.count - 1;
+      continue;
+    }
+    const sizes = [parsed.steps.length, parsed.ignored.length, parsed.unchecked.length, parsed.issues.length];
+    // Each branch completes one lexical transaction. A continue reaches the
+    // memo write below; it must not skip recording the resulting context.
+    do {
     const line = ordered[i]!;
+    if (line.text.trim() && !/\b(?:th\s*\d+|truong hop|chon|di lai canh|tong trong so ban dau|chi phi (?:nhan doi|di lap|di lai) toi uu)\b/u.test(fold(line.text))) delete understanding.chosen;
+    if (line.text.trim() && !/^(?:\s*(?:th\s*\d+|truong hop\s*\(?\d+\)?|cach\s*\(\d+\)|\(\d+\))\s*:?)|(?:chon\s+(?:truong hop|th|cach)\s*\(?\d+)/u.test(fold(line.text))) understanding.pairings.clear();
+    const previousNumeric = understanding.previous;
+    delete understanding.previous;
     // A heading can bind only the next logical line, including wrapped sums.
     const { postmanSum, postmanHeading, walk, kind } = context;
     delete context.postmanSum; delete context.postmanHeading; delete context.walk; delete context.kind;
@@ -134,22 +249,45 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       const sources: WorkLine[] = [];
       while (i < ordered.length && !ignoredReason(ordered[i]!) && !strikeUncertain(ordered[i]!) && (ordered[i]!.region === 'table' || tableLines.has(ordered[i]!.index))) sources.push(ordered[i++]!);
       i--;
-      const found = vocab.task === 'shortest_path' ? parseTable(sources, vocab) : undefined;
+      const found = vocab.task === 'shortest_path' ? parseTable(sources, vocab) : tspTable(sources, vocab)?.map(entry => ({ ...entry, inferred: false, evidence: entry.sources }));
       if (found) for (const entry of found) append(entry.body, entry.sources, entry.inferred ? 'inferred' : 'table', entry.evidence);
       else { parsed.unchecked.push(...sources.map((s) => s.index)); issue('table_unrecognized', sources, 'warning'); }
       continue;
     }
+    if (previousNumeric) understanding.previous = previousNumeric;
     const narrativeLines: WorkLine[] = [];
+    let narrativeBarrier = ordered.length;
     const narrativePositions: number[] = [];
     for (let position = i; position < ordered.length && narrativeLines.length < 6; position++) {
       const next = ordered[position]!;
       const reason = ignoredReason(next);
       if (reason === 'empty') continue;
-      if (reason || tableLines.has(next.index)) break;
+      if (reason || tableLines.has(next.index)) { narrativeBarrier = position; break; }
       narrativeLines.push(next);
       narrativePositions.push(position);
     }
-    const narrative = parseNarrative(narrativeLines, vocab, numberedRoutes, threshold);
+    let toursConsumed = 0;
+    for (let count = 1; count <= Math.min(3, narrativeLines.length); count++) {
+      if (count > 1 && !/\b(?:chi|chi phi|thap nhat|nho nhat)\s*$/u.test(fold(narrativeLines[count - 2]!.text))) break;
+      observedEnd = Math.max(observedEnd, (narrativePositions[count - 1] ?? narrativeBarrier) + 1);
+      const sources = narrativeLines.slice(0, count);
+      const found = tourConclusion(sources.map(source => source.text).join(' '), vocab);
+      if (!found) continue;
+      for (const body of found) append(body, sources, 'text', sources, true);
+      toursConsumed = count; break;
+    }
+    if (toursConsumed) { i = narrativePositions[toursConsumed - 1]!; continue; }
+    // An explicitly recorded scalar label cannot be a narrative route/sum.
+    // Keep its established atomic algorithm parser, including confidence and
+    // implicit source selection, without scanning route slots first.
+    const literalLabel = vocab.task === 'shortest_path' && /^ghi lai:\s*(?:nhan|khoang cach|do dai)\s+(?:(?:cua|tai|o|cho|den|toi)\s+)?(?:(?:dinh|diem)\s+)?[\p{L}\p{N}_]+\s*(?::|la|bang|=)\s*\d/u.test(fold(line.text));
+    if (previousNumeric) understanding.previous = previousNumeric;
+    const observedLines = new Proxy(narrativeLines, { get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/u.test(key)) observedEnd = Math.max(observedEnd, (narrativePositions[Number(key)] ?? narrativeBarrier) + 1);
+      return Reflect.get(target, key, receiver) as unknown;
+    } });
+    const narrative = literalLabel ? undefined : parseNarrative(observedLines, vocab, numberedRoutes, threshold, understanding);
+    delete understanding.previous;
     if (narrative) {
       if (narrative.prose) for (const source of narrativeLines.slice(0, narrative.count)) parsed.ignored.push({ line: source.index, reason: 'prose' });
       if (narrative.unchecked) {
@@ -157,7 +295,12 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
         parsed.unchecked.push(...sources.map((source) => source.index)); issue('unparsed_line', sources);
       }
       for (const entry of narrative.entries) append(entry.body, entry.sources, 'text', entry.sources, true);
+      const conversionSources = narrativeLines.slice(0, narrative.count);
+      const conversion = inlineConversion(conversionSources.map(s => s.text).join(' '), narrative.entries.map(entry => entry.body));
+      if (conversion) append(conversion, conversionSources, 'text', conversionSources, true);
       if (narrative.entries.some(({ body }) => body.type === 'length' || body.type === 'postman_base_length' || body.type === 'postman_total_length')) delete context.walk;
+      if (!narrative.entries.some(({ body }) => body.type === 'nn_step') && !/^.*thuat toan lang gieng/u.test(fold(line.text))) delete understanding.nnWalk;
+      if (understanding.totalHeading) { context.postmanSum = 'total'; delete understanding.totalHeading; }
       for (const route of narrative.routes ?? []) {
         const previous = numberedRoutes.get(route.number);
         numberedRoutes.set(route.number, previous === undefined ? route.vertices : null);
@@ -167,7 +310,9 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       i = end;
       continue;
     }
+    delete understanding.nnWalk;
     const sources = [line];
+    observedEnd = Math.max(observedEnd, i + 2);
     while (joinsLogicalLine(sources.at(-1)!, ordered[i + 1] ?? { ...line, text: '' }, vocab.task)) {
       const next = ordered[i + 1];
       if (!next || next.page > sources.at(-1)!.page + 1 || ignoredReason(next) || strikeUncertain(next) || next.region === 'table' || tableLines.has(next.index)) break;
@@ -176,9 +321,14 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
         try { labelList(symbols(next.text).replace(/(?:→|-)\s*$/u, ''), vocab.vertexLabels); }
         catch (error) { if (error instanceof LabelError) break; throw error; }
       }
-      sources.push(next); i++;
+      sources.push(next); i++; observedEnd = Math.max(observedEnd, i + 2);
     }
     const text = sources.map((l) => l.text).join(' ');
+    if (sources.length > 1) {
+      const combined = understandingClaims(text, vocab, understanding);
+      if (combined === null) { parsed.unchecked.push(...sources.map(s => s.index)); issue('ambiguous_line', sources); continue; }
+      if (combined?.length) { for (const body of combined) append(body, sources, 'text', sources, true); continue; }
+    }
     const prefix = itemPrefix(text, vocab);
     if (prefix?.ambiguous) {
       parsed.unchecked.push(...sources.map((source) => source.index)); issue('ambiguous_line', sources); issue('unparsed_line', sources);
@@ -210,10 +360,7 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       if (walk) local.walk = walk;
       if (kind) local.kind = kind;
       if (postmanSum && !item.body) { local.postmanSum = postmanSum; if (postmanHeading) local.postmanHeading = postmanHeading; }
-      local.lastGradingLine = !ordered.slice(i + 1).some((next) => !ignoredReason(next)
-        && (next.region === 'table' || gradingContent(next.text, vocab) || (() => {
-          try { return labelList(next.text, vocab.vertexLabels).length >= 2; } catch { return false; }
-        })()));
+      local.lastGradingLine = i >= lastRelevant;
       local.reason = /dirac/u.test(normalized) ? 'dirac' : /\bore\b/u.test(normalized) ? 'ore'
         : /bac 1\b/u.test(normalized) ? 'degree1' : /bat buoc|bac 2\b/u.test(normalized) ? 'forced_edges'
         : /tim thay/u.test(normalized) ? 'found' : undefined;
@@ -244,6 +391,8 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
           const { body, clause } = bodies[index]!;
           append(body, sources, 'text', clauseEvidence(sources, clause, body));
         }
+        const conversion = inlineConversion(text, bodies.map(({ body }) => body));
+        if (conversion) append(conversion, sources, 'text', sources, true);
       } else if (!bodies.length && unparsedContent(parseText, vocab)) {
         parsed.unchecked.push(...sources.map((source) => source.index)); issue('unparsed_line', sources);
       } else if (!bodies.length) {
@@ -256,7 +405,25 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       if (!(error instanceof LabelError)) throw error;
       parsed.unchecked.push(...sources.map((s) => s.index)); issue(error.code, sources); issue('unparsed_line', sources);
     }
+    } while (false);
+    if (memo) {
+      // A proxy records actual narrative lookahead, including failed branches;
+      // unrelated distant text cannot invalidate this lexical transaction.
+      const end = Math.max(observedEnd, i + 1);
+      const window = end - position;
+      point.end = end;
+      if (memo.entries.size >= 4096) memo.entries.clear();
+      memo.entries.set(cacheKey, structuredClone({ dependencies: dependencies(window), window, count: i - position + 1,
+        delta: { steps: parsed.steps.slice(sizes[0]), ignored: parsed.ignored.slice(sizes[1]), unchecked: parsed.unchecked.slice(sizes[2]), issues: parsed.issues.slice(sizes[3]) },
+        context, understanding, routes: numberedRoutes }));
+    }
   }
+
   if (!parsed.steps.length && !parsed.unchecked.length) issue('no_solution_lines', []);
+  if (memo) {
+    if (memo.complete.size >= 256) memo.complete.clear();
+    memo.complete.set(completeKey, parsed);
+    if (!memo.seed) memo.seed = structuredClone({ keys, parsed, checkpoints, globals });
+  }
   return parsed;
 }

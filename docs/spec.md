@@ -131,6 +131,26 @@ Phép cộng có ghi rõ cạnh nào:
 - Đường ứng viên (TSP, đường đi ngắn nhất) chỉ là mệnh đề độ dài độc lập. Chỉ câu kết luận "ngắn nhất" mới được so với đáp án tối ưu.
 - Cạnh song song có trọng số khác nhau thì hỏi lại, không dùng số học sinh chép để chọn cạnh.
 
+Mệnh đề về tập đỉnh, ghép cặp và phép tính ngoài đồ thị (lô hiểu bài 3):
+- **Ghép cặp đỉnh lẻ** (`postman_pairing`: các cặp, số hạng, tổng, có phải cách được chọn không):
+  - Các cặp phải là một cách ghép đủ mọi đỉnh lẻ, mỗi đỉnh đúng một lần. Sai → HIEU_SAI_DE.
+  - Mỗi số hạng phải bằng khoảng cách ngắn nhất của cặp tương ứng; tổng phải đúng phép cộng. Sai → SAI_PHEP_TINH.
+  - Cách được chọn mà không phải cách nhỏ nhất → SAI_LUA_CHON.
+  - "Trường hợp k" / "cách (k)" ghép về đúng trường hợp đã viết. Không ghép được → hỏi lại.
+- **Tính chẵn lẻ của một tập đỉnh** (`vertex_parity`): "các đỉnh A, B đều có bậc lẻ" → mỗi đỉnh nêu tên phải đúng tính chẵn lẻ, sai → SAI_PHEP_TINH. Có "chỉ" thì tập phải đúng bằng các đỉnh có tính chẵn lẻ đó, thiếu hoặc thừa → BO_SOT.
+- **Đi tới được** (`reachable`, có "chỉ" thì phải đủ) và **không có cạnh nối giữa hai nhóm đỉnh** (`no_edge_between`): kiểm theo thành phần liên thông và theo cạnh. Sai → KET_LUAN_KHONG_SUY_RA.
+- **Định lí Dirac/Ore có ghi cận bậc**: kiểm đúng cận học sinh viết.
+- **Đổi đơn vị** (`unit_conversion`: m↔km, phút↔giờ, giây↔phút) và **phép tính số thuần** (`arithmetic`: `+ − × · / :`, phân số; có `≈` thì làm tròn theo số chữ số đã viết):
+  - Core chỉ kiểm kết quả phép tính. Sai → SAI_PHEP_TINH.
+  - Mọi hằng số trong phép tính phải lấy từ một mệnh đề trước đã chấm, từ chữ đề, hoặc là hệ số đổi đơn vị (60, 1000, 3600). Có hằng số không rõ nguồn → hỏi lại, không đoán.
+- **Hiểu câu (bộ đọc theo khe):**
+  - Phần trong ngoặc là phụ ngữ: lặp lại thông tin thì kiểm thêm, mâu thuẫn thì hỏi lại.
+  - Câu ngắt dòng được nối thành một dòng logic trước khi đọc: danh sách `d(X, Y) = n`, hành trình mũi tên, các đoạn `X - Y;`, phép cộng dài, ngoặc giải thích.
+  - Các cạnh lặp liệt kê nối tiếp (`RQ, QP`) là một đường lặp.
+  - Đường ngắn nhất từ X về Y (đường quay về, đường lặp) không bao giờ được chấm như cả hành trình.
+- **An toàn khi người dùng bỏ qua dòng:** nếu một bước sai dựa vào trạng thái thuật toán (thứ tự láng giềng gần nhất, nhãn Dijkstra, điểm xuất phát) mà trước đó có dòng chứa nhãn đỉnh và số bị bỏ qua, thì hỏi lại chứ không kết luận SAI.
+- **Hiệu năng:** mỗi lần đọc + chấm một bài < 300 ms trên máy tính. Khi người dùng trả lời một câu hỏi, chỉ đọc lại phần bị đổi.
+
 ## 5. Chức năng và mức ưu tiên
 
 MVP (P0) là đủ để chạy trọn bài toán vào – ra; P1 và P2 làm sau khi P0 đạt nghiệm thu.

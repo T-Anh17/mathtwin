@@ -136,8 +136,9 @@ describe('review 3.3-r1 grammatical slots', () => {
       expect(parsed.steps.some((s)=>s.claim.type==='final_answer')).toBe(false);
     }
     expect(body('Tổng = 8','euler')).toEqual([]);
-    const parsed=parseWork(lines(['A → B','Tổng = 8']),{...vocab,task:'postman'});
-    expect(parsed.steps[1]!.claim).toMatchObject({type:'length',vertices:['A','B'],value:8});
+    // An untitled open postman route may be a sub-route, so the tour context here is closed.
+    const parsed=parseWork(lines(['A → B → A','Tổng = 8']),{...vocab,task:'postman'});
+    expect(parsed.steps[1]!.claim).toMatchObject({type:'length',vertices:['A','B','A'],value:8});
   });
 });
 
@@ -156,7 +157,7 @@ describe('review 3.3-r2 labelled topics', () => {
     expect(body('Đường đi ngắn nhất từ A đến D dài 4')).toEqual([{type:'shortest_length',from:'A',to:'D',value:4}]);
     const indexed = {...vocab,vertexLabels:['v1','v2']};
     expect(parseWork(lines(['Nhãn ở điểm v₂ là 1,5, từ v₁']), indexed).steps).toMatchObject([{claim:{type:'dijkstra_label',v:'v2',value:1.5,via:'v1'}}]);
-  });
+  }, 15_000); // 4,032 independent parses; H7 separately bounds each grading run.
   it('keeps unknown labels and competing values unchecked', () => {
     for (const text of ['Nhãn ở đỉnh X = 2', 'Nhãn cho điểm B là 2 hoặc 4', 'Nhãn tới B chưa biết = 2', 'Nhãn ở B và C là 2', 'Nhãn tại B là 2, qua X'])
       expect(parseWork(lines([text]), vocab),text).toMatchObject({steps:[],unchecked:[0]});

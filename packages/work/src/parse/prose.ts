@@ -49,22 +49,27 @@ function numberValue(text: string): number | undefined {
 }
 function compactWalk(token: string, labels: string[], edgeNames: string[] = []): string[] | undefined {
   const source = token.trim();
+  if (/(?:→|-)\s*$/u.test(source)) return undefined;
   if (!/[→,\s-]/u.test(source)) {
     // In a compact route, case is information: `a` can be an edge name between
     // vertices A and E, but must never silently become vertex A. Exact matching
     // also leaves an exact vertex/edge collision ambiguous instead of guessing.
-    const results: string[][] = [];
-    const visit = (offset: number, vertices: string[]): void => {
-      if (results.length > 1) return;
-      if (offset === source.length) { results.push(vertices); return; }
+    const ways: string[][][] = Array.from({ length: source.length + 1 }, () => []);
+    ways[source.length] = [[]];
+    for (let offset = source.length - 1; offset >= 0; offset--) {
       const choices = [
-        ...labels.filter((label) => source.startsWith(label, offset)).map((value) => ({ value, vertex: true })),
-        ...edgeNames.filter((name) => source.startsWith(name, offset)).map((value) => ({ value, vertex: false })),
+        ...labels.filter(label => label && source.startsWith(label, offset)).map(value => ({ value, vertex: true })),
+        ...edgeNames.filter(name => name && source.startsWith(name, offset)).map(value => ({ value, vertex: false })),
       ];
-      for (const choice of choices) visit(offset + choice.value.length, choice.vertex ? [...vertices, choice.value] : vertices);
-    };
-    visit(0, []);
-    return results.length === 1 && results[0]!.length >= 2 ? results[0]! : undefined;
+      for (const choice of choices) {
+        for (const tail of ways[offset + choice.value.length] ?? []) {
+          ways[offset]!.push(choice.vertex ? [choice.value, ...tail] : tail);
+          if (ways[offset]!.length === 2) break;
+        }
+        if (ways[offset]!.length === 2) break;
+      }
+    }
+    return ways[0]!.length === 1 && ways[0]![0]!.length >= 2 ? ways[0]![0] : undefined;
   }
   try {
     const vertices = labelList(source, labels);
@@ -277,6 +282,7 @@ function contextualTotal(text: string, context: ProseContext): ClaimBody[] | und
 }
 function compactWalkAssertions(input: string, text: string, vocab: WorkVocabulary, context: ProseContext): ClaimBody[] | undefined {
   const source = input.replace(/[.;]$/u, '').trim();
+  if (/(?:→|-)\s*$/u.test(symbols(source))) return undefined;
   const kind = walkKind(text, vocab);
   const listed = source.match(/^\s*(.+?)\s+là\s+(?:các\s+)?(?:một\s+)?(?:ba\s+)?đường\s+đi/iu);
   if (listed) {
@@ -349,7 +355,17 @@ export function isHeading(text: string, task?: WorkVocabulary['task']): boolean 
     || /^(?:(?:loi\s+)?giai|(?:duong di|chu trinh)(?: euler| hamilton| nguoi du lich)?|hanh trinh nguoi dua thu)\s*:$/u.test(text);
 }
 /** A syntactic grading-content guard; labels alone and explanatory prose are harmless. */
+const contentCache = new Map<string, boolean>();
 export function gradingContent(input: string, vocab: WorkVocabulary): boolean {
+  const key = JSON.stringify([input, vocab]);
+  const cached = contentCache.get(key);
+  if (cached !== undefined) return cached;
+  const result = readGradingContent(input, vocab);
+  if (contentCache.size >= 8192) contentCache.clear();
+  contentCache.set(key, result);
+  return result;
+}
+function readGradingContent(input: string, vocab: WorkVocabulary): boolean {
   const text = language(input, vocab.vertexLabels);
   // Named-edge commentary does not add a gradeable assertion; an unknown edge
   // identifier must not suppress a complete route on the same source line.
@@ -459,8 +475,11 @@ export function proseClause(input: string, vocab: WorkVocabulary, context: Prose
   let text = language(input, labels).replace(/[.;]$/u, '').trim();
   text = text.replace(/^(?:[-•]\s*|={1,2}>\s*)/u, '').replace(/^(?:em ghi|quan sat)\s*:\s*/u, '');
   if (qualitativeProse(input, vocab)) return [];
+  // Unsupported return/duplication lengths cannot borrow a preceding tour or
+  // turn into its answer, even when introduced with a conclusion marker.
+  if (vocab.task === 'postman' && /\b(?:do dai|chi phi|quang duong)\b.*\b(?:duong lap|phan lap|di lap|quay (?:tro )?(?:ve|lai))\b/u.test(fold(input))) return undefined;
   if (vocab.task === 'postman' && context.postmanSum) {
-    const arithmetic = text.match(/^(?:s\s*=\s*)?(\d+(?:[.,]\d+)?(?:\s*\+\s*\d+(?:[.,]\d+)?)*)\s*=\s*(\d+(?:[.,]\d+)?)\s*$/u);
+    const arithmetic = text.match(/^=?\s*(?:s\s*=\s*)?(\d+(?:[.,]\d+)?(?:\s*\+\s*\d+(?:[.,]\d+)?)*)\s*=\s*(\d+(?:[.,]\d+)?)\s*(?:\(?(?:km|m|phut|gio)\)?)?\s*$/u);
     if (arithmetic) {
       const terms = arithmetic[1]!.split(/\s*\+\s*/u).map((term) => Number(term.replace(',', '.')));
       if (context.postmanSum === 'base' && terms.length >= 2 || context.postmanSum === 'total' && terms.length === 2) {

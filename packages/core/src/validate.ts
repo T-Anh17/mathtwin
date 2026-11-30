@@ -1,6 +1,7 @@
 import type { ProblemSpec } from './types.js';
 import { isValidDegreeSequence } from './graph/degree-sequence.js';
 import { validationMessage, validationMessages as messages } from './explain/templates.vi.js';
+import { arithmeticValue, conversionUnits } from './grading/educational.js';
 
 type ObjectValue = Record<string, unknown>;
 function isObject(value: unknown): value is ObjectValue {
@@ -12,7 +13,7 @@ function isId(value: unknown): value is string {
 
 function statementRequiresWeights(value: unknown): boolean {
   if (!isObject(value)) return false;
-  return ['length', 'shortest_length', 'dijkstra_label', 'nn_step', 'postman_duplicate'].includes(String(value.type));
+  return ['length', 'shortest_length', 'dijkstra_label', 'nn_step', 'postman_duplicate', 'postman_pairing'].includes(String(value.type));
 }
 
 /** Runtime checks protect the JSON boundary even when a caller bypasses TS. */
@@ -106,6 +107,44 @@ export function validateSpec(spec: ProblemSpec): { ok: boolean; errors: string[]
     const numericValue = (): void => number(value.value, `${path}.value`);
     const booleanValue = (): void => boolean(value.value, `${path}.value`);
     switch (value.type) {
+      case 'postman_pairing':
+        if (array(value.pairs, `${path}.pairs`)) value.pairs.forEach((pair, index) => {
+          if (array(pair, `${path}.pairs[${index}]`)) {
+            if (pair.length !== 2) add(`${path}.pairs[${index}]`, messages.option);
+            pair.forEach((v, i) => vertex(v, `${path}.pairs[${index}][${i}]`));
+          }
+        });
+        if (value.terms !== undefined && array(value.terms, `${path}.terms`)) value.terms.forEach((v, i) => number(v, `${path}.terms[${i}]`));
+        if (value.chosen !== undefined) boolean(value.chosen, `${path}.chosen`);
+        numericValue();
+        break;
+      case 'vertex_parity':
+        vertexList(value.vertices, `${path}.vertices`);
+        option(value.parity, ['odd', 'even'], `${path}.parity`);
+        if (value.exclusive !== undefined) boolean(value.exclusive, `${path}.exclusive`);
+        break;
+      case 'reachable':
+        vertex(value.from, `${path}.from`);
+        vertexList(value.vertices, `${path}.vertices`);
+        booleanValue();
+        if (value.exclusive !== undefined) boolean(value.exclusive, `${path}.exclusive`);
+        break;
+      case 'no_edge_between':
+        vertexList(value.a, `${path}.a`); vertexList(value.b, `${path}.b`);
+        break;
+      case 'arithmetic':
+        if (typeof value.expression !== 'string' || arithmeticValue(value.expression) === undefined) add(`${path}.expression`, messages.option);
+        numericValue();
+        if (value.approx !== undefined) boolean(value.approx, `${path}.approx`);
+        break;
+      case 'unit_conversion':
+        for (const key of ['from', 'to']) {
+          const side = value[key];
+          if (object(side, `${path}.${key}`)) { number(side.value, `${path}.${key}.value`); option(side.unit, Object.keys(conversionUnits), `${path}.${key}.unit`); }
+        }
+        if (isObject(value.from) && isObject(value.to) && typeof value.from.unit === 'string' && typeof value.to.unit === 'string'
+          && conversionUnits[value.from.unit]?.dimension !== conversionUnits[value.to.unit]?.dimension) add(path, messages.option);
+        break;
       case 'vertex_count': case 'edge_count': case 'degree_sum':
         numericValue();
         break;
@@ -131,6 +170,7 @@ export function validateSpec(spec: ProblemSpec): { ok: boolean; errors: string[]
       case 'theorem':
         option(value.name, ['dirac', 'ore'], `${path}.name`);
         boolean(value.holds, `${path}.holds`);
+        if (value.threshold !== undefined) number(value.threshold, `${path}.threshold`);
         break;
       case 'walk':
         option(value.kind, ['path', 'euler_path', 'euler_circuit', 'hamilton_path', 'hamilton_cycle', 'tsp_tour', 'postman_tour'], `${path}.kind`);

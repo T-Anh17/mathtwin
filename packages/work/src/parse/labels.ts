@@ -30,7 +30,23 @@ export function oneLabel(text: string, labels: string[]): string {
   if (matches.length !== 1) throw new LabelError('unknown_label');
   return matches[0]!;
 }
+const listCache = new Map<string, string[] | LabelError['code']>();
 export function labelList(text: string, labels: string[]): string[] {
+  const key = JSON.stringify([text, labels]);
+  const cached = listCache.get(key);
+  if (typeof cached === 'string') throw new LabelError(cached);
+  if (cached) return [...cached];
+  if (listCache.size >= 8192) listCache.clear();
+  try {
+    const result = readList(text, labels);
+    listCache.set(key, result);
+    return [...result];
+  } catch (error) {
+    if (error instanceof LabelError) listCache.set(key, error.code);
+    throw error;
+  }
+}
+function readList(text: string, labels: string[]): string[] {
   const clean = text.replace(/[{}().]/gu, '').trim();
   if (!clean || /^(?:khong co|tap rong)$/u.test(clean)) return [];
   return clean.split(/\s*(?:,|;|→|-)\s*|\s+/u).filter(Boolean).flatMap((s) => splitLabels(s, labels));

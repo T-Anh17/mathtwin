@@ -32,6 +32,8 @@ export type WorkIssueCode = 'no_solution_lines' | 'unparsed_line' | 'ambiguous_l
   | 'struck_uncertain' | 'table_unrecognized' | 'figure_annotations' | 'page_order' | 'read_failed';
 export interface WorkIssue { code: WorkIssueCode; severity: 'blocking' | 'warning'; lines?: number[]; message: string }
 export interface ParsedWork {
+  /** Numeric literals from the supplied question text, retained for grading provenance. */
+  calculationInputs?: number[];
   /** Selected transcriptions, also retained for lines without a parsed step. */
   sourceLines?: WorkLine[];
   steps: ParsedStep[];

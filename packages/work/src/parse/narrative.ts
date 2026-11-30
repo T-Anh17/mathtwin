@@ -5,13 +5,26 @@ import { labelList } from './labels.js';
 import { hasWrittenLabel, planningProse, proseClause, qualitativeProse } from './prose.js';
 import { readingConfidence } from './confidence.js';
 import { strikeUncertain } from '../strikes.js';
+import { understandingClaims } from './understanding.js';
+import type { UnderstandingContext } from './understanding.js';
+import { assertionClauses } from './syntax.js';
 
 interface Entry { body: ClaimBody; sources: WorkLine[] }
 export interface NarrativeResult { count: number; entries: Entry[]; routes?: { number: string; vertices: string[] }[]; unchecked?: boolean; prose?: boolean }
 export type NumberedRoutes = Map<string, string[] | null>;
 
 /** Lexical segmentation only. Adjacency, weights and optimality are unavailable here. */
+const routeCache = new Map<string, string[] | null>();
 export function writtenRoute(input: string, vocab: WorkVocabulary): string[] | undefined {
+  const key = JSON.stringify([input, vocab.vertexLabels]);
+  const cached = routeCache.get(key);
+  if (cached !== undefined) return cached === null ? undefined : [...cached];
+  const result = readWrittenRoute(input, vocab);
+  if (routeCache.size >= 8192) routeCache.clear();
+  routeCache.set(key, result ?? null);
+  return result ? [...result] : undefined;
+}
+function readWrittenRoute(input: string, vocab: WorkVocabulary): string[] | undefined {
   const source = symbols(input).replace(/^[\s:]+|[\s:,.=]+$/gu, '');
   if (!source || /(?:→|-)\s*$/u.test(source)) return undefined;
   if (/[→,\s-]/u.test(source)) {
@@ -40,7 +53,7 @@ export function writtenRoute(input: string, vocab: WorkVocabulary): string[] | u
 }
 
 const number = '\\d+(?:[.,]\\d+)?';
-const unit = '(?:km|m|cm|mm|phut|ph\\.?|gio|giay|dong|vnd|nghin dong|ngan dong|trieu dong)';
+const unit = '(?:km|m|cm|mm|phut|ph\\.?|gio|giay|dong|vnd|nghin dong|ngan dong|trieu dong|ngd|d|k)';
 const unitSuffix = new RegExp(`\\s*\\(?\\s*${unit}\\s*\\)?\\s*$`, 'u');
 const scalar = (text: string): number => Number(text.replace(',', '.'));
 interface Sum { terms?: number[]; value: number }
@@ -52,17 +65,18 @@ interface Slots {
   anchor?: string;
   endpoints: string[][]; pending: 'route' | 'sum' | 'syntax' | undefined;
   invalid: boolean;
+  shortestSubroute?: boolean;
   routeAttempt?: boolean;
 }
 const topic = /\b(?:duong|dg|chu trinh|lo trinh|hanh trinh|tuyen|tong|quang|chi phi|thoi gian|do dai|trong so|dai|lap|di lai|nhan doi)\b/u;
 const lengthTopic = /\b(?:tong|do dai|trong so|quang duong|chi phi|thoi gian|dai|q\.d)\b/u;
-const connectors = new Set('va voi co tong la bang s nay no cua tuong ung do dai trong so quang duong dg q d chi phi thoi gian dai ngan nhat nho thap duong di chu trinh hanh lo can tim gia tri ghi nhan duoc'.split(' '));
+const connectors = new Set('va voi co tong la bang s nay no cua tuong ung do dai trong so quang duong dg q d chi phi thoi gian dai ngan nhat nho thap duong di chu trinh hanh lo can tim gia tri ghi nhan duoc nguoi'.split(' '));
 // Grammar words surrounding slots. Numbers, unknown words and negation are never padding.
-const routeWords = new Set(('mot moi cac nhung xet ta co the duoc xac dinh vi du ve duong dg di dc chu trinh lo tuyen hanh '
+const routeWords = new Set(('thu tu lan luot mot moi cac nhung xet ta co the duoc xac dinh vi du ve duong dg di dc chu trinh lo tuyen hanh '
   + 'euler ngan nhat nho thap lap lai nhan doi quay tro ve diem dinh xuat phat bat dau ket thuc '
   + 'tu den o tai va la voi can tim vay nen suy ra thoa man tong do dai cua no nay '
   + 'de cho nguoi dua thu chi phi quang thoi gian trong so the nao theo thuat toan gan nhan vi do canh tat ca qua s ban dau '
-  + 'dung lien thong nhan vien phut km gio giay nghin dong dijkstra thi them gia tri ghi nhan duoc chon toi cuoi noi tiep tuc du lich').split(' '));
+  + 'dung lien thong nhan vien phut km gio giay nghin dong dijkstra thi them gia tri ghi nhan duoc chon toi cuoi noi tiep tuc du lich nhu phai ma xe').split(' '));
 function orthography(input: string): string {
   return symbols(input).replace(/đ\.?\s*dài/giu, 'độ dài').replace(/t\.?\s*số/giu, 'trọng số')
     .replace(/quảng/giu, 'quãng');
@@ -116,7 +130,7 @@ function endpoints(input: string, vocab: WorkVocabulary): { pairs: string[][]; r
   const label = vocab.vertexLabels.map((v) => escapeRegex(fold(v))).join('|');
   if (!label) return { pairs: [], rest: input };
   const pairs: string[][] = [];
-  const pattern = new RegExp(`\\btu\\s+(?:(?:dinh|diem)\\s+)?(${label})\\s*(?:(?:den|ve|→|-)\\s*|va\\s+ket thuc\\s+(?:tai|o)\\s+)(?:(?:dinh|diem)\\s+)?(${label})(?=$|[\\s:.,(])`, 'gu');
+  const pattern = new RegExp(`\\btu\\s+(?:(?:dinh|diem)\\s+)?(${label})\\s*(?:(?:den|toi|ve|→|-)\\s*|va\\s+ket thuc\\s+(?:tai|o)\\s+)(?:(?:dinh|diem)\\s+)?(${label})(?=$|[\\s:.,(])`, 'gu');
   const rest = fold(input).replace(pattern, (_whole, from: string, to: string) => {
     pairs.push([vocab.vertexLabels.find((v) => fold(v) === from)!, vocab.vertexLabels.find((v) => fold(v) === to)!]);
     return ' ';
@@ -137,12 +151,14 @@ function routeSlot(input: string, vocab: WorkVocabulary): { vertices: string[]; 
     }
     const run = input.slice(first.index, end);
     let vertices = writtenRoute(run, vocab);
-    // A route can be written as contiguous segments K-L; L-M; M-N.
-    if (run.includes(';')) {
-      const segments = run.split(';').map((part) => writtenRoute(part, vocab));
+    // A route can be written as contiguous segments K-L; L-M; M-N or as an
+    // edge list KL, LM, MN. Joining such segments shares the meeting vertex;
+    // concatenating them (K,L,L,M) would invent a different route.
+    if (/[;,]/u.test(run)) {
+      const segments = run.split(/[;,]/u).map((part) => writtenRoute(part, vocab));
       if (segments.every((part) => part?.length === 2) && segments.slice(1).every((part, index) => part![0] === segments[index]!.at(-1))) {
         vertices = [segments[0]![0]!, ...segments.map((part) => part![1]!)];
-      }
+      } else if (/[→-]/u.test(run) || !segments.every((part) => part?.length === 1)) vertices = undefined;
     }
     if (vertices) found.push({ vertices, start: first.index, end });
   }
@@ -160,11 +176,13 @@ function readSlots(input: string, vocab: WorkVocabulary): Slots {
   for (const match of alignedFold(sourceWithoutNotes).matchAll(numberedLength)) sourceWithoutNotes = sourceWithoutNotes.slice(0, match.index) + ' '.repeat(match[0].length) + sourceWithoutNotes.slice(match.index + match[0].length);
   const endpoint = endpoints(sourceWithoutNotes, vocab);
   slots.endpoints = endpoint.pairs;
-  const anchor = text.match(/\b(?:quay (?:tro )?(?:ve|lai)|ket thuc (?:tai|o))\s+(?:(?:diem|dinh)\s+)?(?:xuat phat\s+)?([\p{L}\p{N}_]+)/u);
+  const anchor = text.match(/\b(?:quay (?:tro )?(?:ve|lai)|ket thuc (?:tai|o)|xuat phat tu)\s+(?:(?:diem|dinh)\s+)?(?:xuat phat\s+)?([\p{L}\p{N}_]+)/u);
   const anchorLabel = vocab.vertexLabels.find((v) => fold(v) === anchor?.[1]);
   if (anchorLabel) { slots.anchor = anchorLabel; slots.subject = true; }
   slots.euler = /\beuler\b/u.test(text) ? /\bchu trinh\b/u.test(text) ? 'euler_circuit' : 'euler_path' : undefined;
-  slots.duplicate = vocab.task === 'postman' && !slots.euler && /\b(?:lap|di lai|nhan doi|quay (?:tro )?lai|(?:duong|dg)(?: di)? ngan nhat)\b/u.test(text.replace(/\bquang duong\b/gu, 'quang'));
+  const shortestSubroute = slots.endpoints.length > 0 && /\b(?:(?:duong|dg)(?: di)?|lo trinh|hanh trinh) ngan nhat\s+tu\b/u.test(text);
+  slots.shortestSubroute = vocab.task === 'postman' && shortestSubroute;
+  slots.duplicate = vocab.task === 'postman' && !slots.euler && (shortestSubroute || /\b(?:lap|di lai|nhan doi|quay (?:tro )?lai|(?:duong|dg)(?: di)? ngan nhat)\b/u.test(text.replace(/\bquang duong\b/gu, 'quang')));
   slots.conclusion = /\b(?:ngan|nho|thap) nhat\b/u.test(text) && !slots.duplicate;
   slots.allEdges = /\btong\b.*\b(?:canh|tuyen)\b/u.test(text);
   slots.base = slots.allEdges || /\bban dau\b/u.test(text) || /^\s*(?:(?:ta )?co\s+)?tong (?:quang duong|do dai)\b/u.test(text)
@@ -189,7 +207,7 @@ function readSlots(input: string, vocab: WorkVocabulary): Slots {
   // Endpoint phrases are not a second route. Preserve offsets while removing them.
   const label = vocab.vertexLabels.map((v) => escapeRegex(fold(v))).join('|');
   if (label) {
-    const ep = new RegExp(`\\btu\\s+(?:(?:dinh|diem)\\s+)?(?:${label})\\s*(?:(?:den|ve|→|-)\\s*|va\\s+ket thuc\\s+(?:tai|o)\\s+)(?:(?:dinh|diem)\\s+)?(?:${label})(?=$|[\\s:.,(])`, 'gu');
+    const ep = new RegExp(`\\btu\\s+(?:(?:dinh|diem)\\s+)?(?:${label})\\s*(?:(?:den|toi|ve|→|-)\\s*|va\\s+ket thuc\\s+(?:tai|o)\\s+)(?:(?:dinh|diem)\\s+)?(?:${label})(?=$|[\\s:.,(])`, 'gu');
     for (const match of alignedFold(routePart).matchAll(ep)) routePart = routePart.slice(0, match.index) + ' '.repeat(match[0].length) + routePart.slice(match.index + match[0].length);
     const point = new RegExp(`\\b(?:diem|dinh)\\s+(?:xuat phat\\s+)?(?:${label})(?=$|[\\s:.,(])`, 'gu');
     for (const match of alignedFold(routePart).matchAll(point)) routePart = routePart.slice(0, match.index) + ' '.repeat(match[0].length) + routePart.slice(match.index + match[0].length);
@@ -229,7 +247,7 @@ function readSlots(input: string, vocab: WorkVocabulary): Slots {
   if (slots.base && slots.total) slots.invalid = true;
   if ((slots.vertices || slots.edges) && !slots.sum) slots.pending = 'sum';
   else if (!slots.sum && slots.subject) slots.pending = 'route';
-  if (/(?:[:=+→-]|\b(?:la|va|co|do|tong|tu|den))\s*$/u.test(text) || math && !math.sum) slots.pending = 'syntax';
+  if (/(?:[:=+→-]|\b(?:la|va|co|do|tong|tu|den|ve|toi))\s*$/u.test(text) || math && !math.sum) slots.pending = 'syntax';
   return slots;
 }
 function canonicalEdge(ref: string): string {
@@ -247,7 +265,7 @@ function compoundJoin(before: string, after: string): boolean {
   });
 }
 /** Shared subject/endpoint/route/arithmetic slots for N1, N2, N5 and N6. */
-export function parseNarrative(lines: WorkLine[], vocab: WorkVocabulary, routes: NumberedRoutes, threshold: number): NarrativeResult | undefined {
+export function parseNarrative(lines: WorkLine[], vocab: WorkVocabulary, routes: NumberedRoutes, threshold: number, understanding?: UnderstandingContext): NarrativeResult | undefined {
   const eligible = (line: WorkLine | undefined): line is WorkLine => !!line && !line.skipped && !line.struck && !strikeUncertain(line)
     && !['question', 'figure', 'table'].includes(line.region ?? '') && readingConfidence(line) >= threshold;
   if (!eligible(lines[0])) return undefined;
@@ -256,7 +274,6 @@ export function parseNarrative(lines: WorkLine[], vocab: WorkVocabulary, routes:
   // Algorithm notation and explicit answer markers keep their established parsers.
   if (/\b(?:n|l|d)\([^)]*\).*\bw\(/u.test(fold(input))
     || /\b(?:dap so|dap an|ket luan|ket qua)\b|^kl\s*:/u.test(fold(input)) && !/\b(?:ngan|nho|thap) nhat\b/u.test(fold(input))) return undefined;
-  if (/\bcanh\b/u.test(fold(input)) && /\blap\b/u.test(fold(input)) && !/\b(?:duong|hanh trinh)\b/u.test(fold(input)) && !arithmetic(input, vocab)) return undefined;
   const take = (): boolean => {
     const next = lines[sources.length];
     if (!eligible(next) || next.page > sources.at(-1)!.page + 1) return false;
@@ -264,14 +281,65 @@ export function parseNarrative(lines: WorkLine[], vocab: WorkVocabulary, routes:
   };
   const blocked = (): NarrativeResult => ({ count: sources.length, entries: [], unchecked: true });
   const result = (bodies: ClaimBody[]): NarrativeResult => ({ count: sources.length, entries: bodies.map((body) => ({ body, sources: [...sources] })) });
+  if (/[-—–]{2,}/u.test(lines[0].text) && !/->/u.test(lines[0].text)) return blocked();
 
+  // H1–H6 share the narrative logical-line boundary before claims are emitted.
+  if (understanding) {
+    const distanceHeading = /:\s*$/u.test(input) && !/\d|[=?]/u.test(input) && !hasWrittenLabel(input, vocab) && /^d\s*(?:\(|[\p{L}\d_]+\s*[,=])/u.test(fold(lines[1]?.text ?? ''));
+    const specialized = distanceHeading || /\bbac\b|\bco\s*$|\bd\s*\(|\bd\s+[\p{L}\d_,]+\s*=|\b(?:ghep|chon|ore|dirac|lien thong|gan nhat|di duoc|thoi gian|doi don vi)\b|\beuler\b/u.test(fold(input));
+    if (specialized) {
+      while (sources.length < 6) {
+        const next = lines[sources.length];
+        if (!eligible(next)) break;
+        const before = fold(input), after = fold(next.text);
+        const openNote = (input.match(/\(/gu)?.length ?? 0) > (input.match(/\)/gu)?.length ?? 0);
+        const note = /^\s*\(\s*(?!\d+\))/u.test(next.text) && !/[.]\s*$/u.test(input);
+        const degreeBreak = /\bco\s*$/u.test(before) && /^(?:bac\b|\d+\s+bac\b)/u.test(after);
+        const degreeList = /\bbac\b/u.test(before) && /(?:,|\bva)\s*$/u.test(before) && !/\b(?:tu|theo)\b/u.test(after);
+        const distanceList = /\bd\s*\(/u.test(before) && /[,;]\s*$/u.test(before) && /^d\s*\(/u.test(after);
+        const mathHeading = /^thoi gian\b/u.test(before) && /[:=]\s*$/u.test(before) && /^\d/u.test(after);
+        const title = sources.length === 1 && distanceHeading;
+        if (!(openNote || note || degreeBreak || degreeList || distanceList || mathHeading || title)) break;
+        if (!take()) break;
+      }
+    }
+    const clauses = assertionClauses(input);
+    if (clauses.length > 1) {
+      const trial = structuredClone(understanding), trialRoutes = structuredClone(routes);
+      const groups = clauses.map(text => parseNarrative([{ ...sources[0]!, text }], vocab, trialRoutes, threshold, trial));
+      if (groups.every(group => group && !group.unchecked)) {
+        Object.assign(understanding, trial);
+        return result(groups.flatMap(group => group!.entries.map(entry => entry.body)));
+      }
+      if (groups.some(group => group?.unchecked)) return blocked();
+    }
+    const bodies = understandingClaims(input, vocab, understanding);
+    if (bodies === null) return blocked();
+    if (bodies?.length && bodies.every(body => body.type === 'shortest_length')) {
+      const items = [...input.matchAll(/\bd\s*(?:\([^()]*\)|[\p{L}\p{N}_]+\s*,\s*[\p{L}\p{N}_]+|[\p{L}\p{N}_]+)\s*=\s*\d+(?:[.,]\d+)?/gu)];
+      if (items.length === bodies.length) return { count: sources.length, entries: bodies.map((body, index) => {
+        const item = items[index]!;
+        let cursor = 0;
+        const evidence = sources.filter(source => {
+          const start = cursor; cursor += orthography(source.text).length + 1;
+          return start < item.index + item[0].length && cursor - 1 > item.index;
+        });
+        return { body, sources: evidence };
+      }) };
+    }
+    if (bodies !== undefined) return bodies.length ? result(bodies) : { count: sources.length, entries: [], prose: true };
+  }
+
+  if (/^de\b/u.test(fold(input)) && !/[.]\s*$/u.test(input) && eligible(lines[sources.length]) && planningProse(input + ' ' + lines[sources.length]!.text)) take();
   if (planningProse(input)) {
     while (sources.length < 6) {
       const next = lines[sources.length];
       if (!eligible(next)) break;
       const before = fold(input), after = fold(next.text);
+      if (/[.]\s*$/u.test(input)) break;
       const continuation = /\b(?:tim|tu|den|ve|va|theo|thuat)\s*$/u.test(before)
-        || /^(?:tu|den|ve|theo)\b/u.test(after) || compoundJoin(before, after);
+        || /\b(?:den|toi)\s*$/u.test(before) && /^dinh\b/u.test(after)
+        || /^(?:ta can|tu|den|ve|theo)\b/u.test(after) || compoundJoin(before, after);
       if (!continuation || !planningProse(input + ' ' + next.text) || !take()) break;
     }
     return { count: sources.length, entries: [], prose: true };
@@ -305,7 +373,8 @@ export function parseNarrative(lines: WorkLine[], vocab: WorkVocabulary, routes:
   if (/\bbac\b/u.test(fold(input))) return undefined;
   if (slots.invalid && !slots.routeAttempt && !slots.edges && slots.pending !== 'syntax' && !input.includes(';') && !compoundJoin(fold(input), fold(lines[1]?.text ?? ''))) return undefined;
   const firstCandidate = readSlots(input.split(';')[0]!, vocab);
-  if (!slots.subject && !slots.vertices && !slots.edges && !(firstCandidate.vertices && !firstCandidate.invalid)) return undefined;
+  if (!slots.subject && !slots.vertices && !slots.edges && !(firstCandidate.vertices && !firstCandidate.invalid)
+    && !/^vi du\s*:\s*$/u.test(fold(input)) && !compoundJoin(fold(input), fold(lines[1]?.text ?? ''))) return undefined;
   // A complete existential sentence does not introduce the next arithmetic
   // proposition. In particular, its endpoints never become a route context.
   if (slots.euler && slots.endpoints.length && !slots.vertices && !slots.sum && !slots.invalid && slots.pending !== 'syntax'
@@ -321,27 +390,34 @@ export function parseNarrative(lines: WorkLine[], vocab: WorkVocabulary, routes:
     const nextText = orthography(next.text), nextFold = fold(nextText);
     // An explicit answer is a new proposition, never a route's length slot.
     if (/\b(?:dap so|dap an|ket luan|ket qua)\b|^kl\s*:/u.test(nextFold)) break;
+    // A total heading after a duplicated path starts the tour total (base +
+    // duplicate), unless it explicitly names the duplicated path's own length.
+    if (slots.duplicate && !slots.sum && /^(?:vay\s+)?tong\b/u.test(nextFold) && !/\b(?:lap|duong lap|di lai)\b/u.test(nextFold)) break;
     const nextSlots = readSlots(nextText, vocab);
     const numbered = nextFold.match(/\b(?:quang duong|q\.d)\s+(\d+)\b/u)?.[1];
     if (numbered && numbered !== slots.number) break;
-    const arithmeticLine = arithmetic(nextText, vocab) !== undefined && !nextSlots.vertices && !nextSlots.invalid;
+    // A long sum may wrap: "2 + 3 + … +" / "6 + 3" / "= 29" are its fragments.
+    const numericFragment = /^[=+]?\s*\d[\d\s.,+]*(?:=\s*\d[\d.,]*)?\s*\+?\s*$/u.test(nextText) && /[+=]/u.test(nextText);
+    const arithmeticLine = numericFragment || arithmetic(nextText, vocab) !== undefined && !nextSlots.vertices && !nextSlots.invalid;
     const routeLine = nextSlots.vertices !== undefined && !nextSlots.invalid;
     const bridge = allowed(nextText, connectors) && (lengthTopic.test(nextFold) || /^(?:la|nay|=|va|co)\b|^=/u.test(nextFold));
     const arrow = /^(?:→|\+|=)/u.test(nextText) && (slots.vertices !== undefined || slots.edges !== undefined || /[=+→-]\s*$/u.test(input) || slots.pending === 'syntax');
-    const labelContinuation = /[→-]\s*$/u.test(input) && vocab.vertexLabels.some((v) => nextText.startsWith(v));
+    const labelContinuation = /[→-]\s*$/u.test(input) && vocab.vertexLabels.some((v) => nextText.startsWith(v))
+      || /[;,]\s*$/u.test(input) && vocab.vertexLabels.some((v) => nextText.startsWith(v)) && /[→-]/u.test(nextText);
     const compoundContinuation = compoundJoin(fold(input), nextFold);
     const compactContinuation = slots.vertices !== undefined && !slots.sum && /[A-Z]{2,}$/u.test(input)
       && /^[A-Z]{2,}\s*:/u.test(nextText) && /\b(?:chu trinh|hanh trinh)\b/u.test(fold(input));
     const syntax = slots.pending === 'syntax' && (routeLine || arithmeticLine || bridge || arrow || labelContinuation
       || /^ket thuc\b/u.test(nextFold)
-      || /\b(?:tu|den)\s*$/u.test(fold(input)) && /^(?:(?:đỉnh|dinh)\s+)?[\p{L}\p{N}_]+[.]?$/u.test(nextText));
+      || /\b(?:tu|den|ve|toi)\s*$/u.test(fold(input)) && /^(?:dinh\s+)?[\p{L}\p{N}_]+(?:[.]?$|\s+la\b)/u.test(nextFold));
+    const exampleTitle = /^vi du\s*:\s*$/u.test(fold(input)) && routeLine;
     const subjectContinuation = slots.pending === 'route' && (routeLine || arithmeticLine || /^tu\b/u.test(nextFold) || /\bket thuc\b/u.test(nextFold)
       || input.includes(';') || nextText.includes(';') || slots.anchor !== undefined && nextSlots.subject && !nextSlots.invalid && !nextSlots.sum);
     const lengthContinuation = slots.pending !== undefined && (slots.vertices !== undefined || slots.edges !== undefined) && (arithmeticLine || bridge || arrow);
     // An explicit endpoint introduction can bind the immediately following route
     // declaration; its endpoints are checked against the written route below.
     const endpointContinuation = !slots.vertices && !slots.sum && slots.endpoints.length > 0 && routeLine;
-    if (!(syntax || subjectContinuation || lengthContinuation || endpointContinuation || compoundContinuation || compactContinuation)) break;
+    if (!(syntax || subjectContinuation || exampleTitle || lengthContinuation || endpointContinuation || compoundContinuation || compactContinuation || labelContinuation)) break;
     if (!take()) break;
     slots = readSlots(input, vocab);
     if (slots.sum && !/[=+→-]\s*$/u.test(input)) break;
@@ -405,9 +481,15 @@ function bodiesOf(slots: Slots, input: string, vocab: WorkVocabulary, routes: Nu
       const [from, to] = slots.endpoints[0]!;
       return [{ type: 'shortest_length', from: from!, to: to!, value: sum.value }];
     }
-    if (vocab.task === 'postman' && sum?.terms && slots.subject && (slots.base || slots.total)) {
+    const explicitTotal = vocab.task === 'postman' && !slots.base && /\b(?:vay|chu trinh can tim|quang duong (?:.*?\s)?phai di)\b/u.test(fold(input))
+      && !/\b(?:lap|quay (?:tro )?ve)\b/u.test(fold(input));
+    if (vocab.task === 'postman' && sum?.terms && slots.subject && (slots.base || slots.total || explicitTotal)) {
+      // A conclusion summing every traversed edge (more than base + duplicate)
+      // states the requested shortest length itself.
+      if (slots.total && !explicitTotal && sum.terms.length > 2 && /\bngan nhat\b/u.test(fold(input)) && !slots.endpoints.length) return [{ type: 'final_answer', value: sum.value }];
       if (slots.total && sum.terms.length !== 2 || slots.base && !slots.allEdges && !/\bban dau\b/u.test(fold(input)) && new Set(sum.terms).size < sum.terms.length) return undefined;
-      return [{ type: slots.total ? 'postman_total_length' : 'postman_base_length', terms: sum.terms, value: sum.value }];
+      if (explicitTotal && sum.terms.length !== 2) return undefined;
+      return [{ type: slots.total || explicitTotal ? 'postman_total_length' : 'postman_base_length', terms: sum.terms, value: sum.value }];
     }
     if (slots.subject && slots.conclusion && sum && !sum.terms && !slots.number && !(vocab.task === 'postman' && /\bchu trinh\b/u.test(fold(input)))) return [{ type: 'final_answer', value: sum.value }];
     return undefined;
@@ -415,13 +497,24 @@ function bodiesOf(slots: Slots, input: string, vocab: WorkVocabulary, routes: Nu
   if (edges && !matchesEdges(edges, vertices)) return undefined;
   const bodies: ClaimBody[] = [];
   const kind = slots.euler ?? (vocab.task === 'tsp' ? 'tsp_tour' : vocab.task === 'postman' ? 'postman_tour' : 'path');
-  if (slots.duplicate) bodies.push({ type: 'postman_duplicate', vertices });
+  // An open route in a postman solution is a tour only when the sentence says
+  // so. Without that word it is usually a sub-route (return or duplicated path)
+  // whose introduction sits on an earlier line; checking it as the tour would
+  // reject a correct solution, so it stays unchecked.
+  if (kind === 'postman_tour' && !slots.shortestSubroute && !slots.duplicate && vertices[0] !== vertices.at(-1)
+    && !/\b(?:hanh trinh|chu trinh|duong di cua nguoi|nguoi (?:dua thu|di))\b/u.test(fold(input))) return undefined;
+  if (slots.shortestSubroute) {
+    // Without a written length the shortest sub-route is the repeated path
+    // itself (the path traversed a second time to close the tour).
+    if (!sum) return vertices.length >= 2 && vertices[0] !== vertices.at(-1) ? [{ type: 'postman_duplicate', vertices }] : undefined;
+    bodies.push({ type: 'shortest_length', from: vertices[0]!, to: vertices.at(-1)!, value: sum.value });
+  } else if (slots.duplicate) bodies.push({ type: 'postman_duplicate', vertices });
   else if (vocab.task !== 'shortest_path' || slots.conclusion || !sum) bodies.push({ type: 'walk', kind, vertices });
   if (sum) {
     if (vocab.task === 'postman' && slots.euler && sum.terms) bodies.push({ type: 'postman_base_length', terms: sum.terms, value: sum.value, ...(edges ? { edges } : {}) });
     else if (vocab.task === 'postman' && !slots.duplicate && !slots.euler && sum.terms?.length === 2) bodies.push({ type: 'postman_total_length', terms: sum.terms, value: sum.value });
     else bodies.push({ type: 'length', vertices, value: sum.value, ...(sum.terms ? { terms: sum.terms } : {}) });
-    if (slots.conclusion) bodies.push({ type: 'final_answer', value: sum.value });
+    if (slots.conclusion && !slots.duplicate) bodies.push({ type: 'final_answer', value: sum.value });
   } else if (!bodies.length || /\d|[?=+]/u.test(fold(input).replace(/\blo trinh\s+\d+/iu, '').replace(/\b(?:dung|it nhat)\s+(?:1|mot)\s+lan\b/gu, '').replace(/\b1\s+(?=tuyen|duong|chu trinh)/gu, 'mot '))) return undefined;
   return bodies;
 }
