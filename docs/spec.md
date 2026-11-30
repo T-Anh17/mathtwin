@@ -121,6 +121,16 @@ Nhánh trên xử lý đề, nhánh dưới xử lý bài làm; hai nhánh gặp
 
 Các loại mệnh đề cần hỗ trợ (khoảng 15–20): bậc, số đỉnh bậc lẻ, liên thông, tồn tại hoặc không tồn tại đường/chu trình Euler, Hamilton, áp dụng định lý (Dirac, Ore, quy tắc bậc 2), đường đi, độ dài, nhãn, khoanh tròn, lựa chọn láng giềng gần nhất, thêm cạnh lặp (người đưa thư), đáp án cuối.
 
+Người đưa thư có thêm hai mệnh đề phép cộng (cách viết phổ biến của học sinh): **tổng trọng số ban đầu** (`postman_base_length`: các số hạng phải đúng bằng trọng số mọi cạnh, mỗi cạnh một lần, không kể thứ tự) và **tổng cuối** (`postman_total_length`: đúng hai số hạng, tổng ban đầu + độ dài phần lặp nhỏ nhất, không kể thứ tự). Chép sai hoặc thiếu/thừa trọng số, hoặc tổng ban đầu sai trong tổng cuối → HIEU_SAI_DE; phần lặp không nhỏ nhất → SAI_LUA_CHON; cộng sai → SAI_PHEP_TINH.
+
+Phép cộng có ghi rõ cạnh nào:
+- Hai mệnh đề trên có thể kèm **tên cạnh** song song với các số hạng (ví dụ `AB + BC + … = 5 + 4 + … = 56`). Khi đó mỗi số hạng phải đúng trọng số của chính cạnh ghi cùng vị trí. Tổng ban đầu phải phủ mỗi cạnh đúng một lần.
+- **Tổng cả hành trình theo tên cạnh** (`postman_route_length`, danh sách cạnh có lặp) hợp lệ khi phủ mọi cạnh, mọi đỉnh thành bậc chẵn sau khi lặp, và phần lặp dài đúng bằng độ dài lặp nhỏ nhất.
+- Sai số hạng, thiếu cạnh hoặc còn đỉnh lẻ chưa ghép → HIEU_SAI_DE; lặp không nhỏ nhất → SAI_LUA_CHON; cộng sai → SAI_PHEP_TINH.
+- Mệnh đề **độ dài** của một đường cụ thể có thể kèm số hạng (`A → N → C: 5 + 6 + 5 = 16`). Mỗi số hạng phải đúng trọng số cạnh theo thứ tự trên đường, chép sai → HIEU_SAI_DE.
+- Đường ứng viên (TSP, đường đi ngắn nhất) chỉ là mệnh đề độ dài độc lập. Chỉ câu kết luận "ngắn nhất" mới được so với đáp án tối ưu.
+- Cạnh song song có trọng số khác nhau thì hỏi lại, không dùng số học sinh chép để chọn cạnh.
+
 ## 5. Chức năng và mức ưu tiên
 
 MVP (P0) là đủ để chạy trọn bài toán vào – ra; P1 và P2 làm sau khi P0 đạt nghiệm thu.
@@ -165,9 +175,9 @@ Bài làm được chuyển thành chuỗi mệnh đề theo đúng thứ tự h
 | CANH_KHONG_TON_TAI | Đi qua cạnh không có trong đồ thị | Đường đi có bước A→E nhưng A, E không kề |
 | LAP | Lặp cạnh (Euler) hoặc lặp đỉnh (Hamilton) | Đi cạnh BC hai lần |
 | NHAM_THUAT_TOAN | Làm theo thuật toán khác | Chọn cạnh nhỏ nhất (kiểu Prim) thay vì nhãn nhỏ nhất |
-| SAI_LUA_CHON | Chọn sai đỉnh ở một bước của thuật toán | Khoanh đỉnh có nhãn 5 khi còn đỉnh nhãn 4 |
+| SAI_LUA_CHON | Chọn sai đỉnh ở một bước của thuật toán, hoặc phần lặp (người đưa thư) không nhỏ nhất | Khoanh đỉnh có nhãn 5 khi còn đỉnh nhãn 4; tổng cuối 41 + 9 khi đường lặp ngắn nhất dài 6 |
 | KET_LUAN_KHONG_SUY_RA | Kết luận không đi ra từ các bước trước | Truy vết sai đường đi dù nhãn đúng |
-| HIEU_SAI_DE | Giải sai yêu cầu | Tìm đường đi Euler khi đề hỏi chu trình; TSP không quay về điểm đầu |
+| HIEU_SAI_DE | Giải sai yêu cầu, hoặc dùng sai dữ kiện của đề | Tìm đường đi Euler khi đề hỏi chu trình; TSP không quay về điểm đầu; tổng trọng số người đưa thư chép sai hoặc thiếu cạnh |
 
 ### 6.3 Giải thích
 

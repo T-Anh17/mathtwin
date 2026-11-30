@@ -25,12 +25,14 @@ const keywords = ('khac khoi tao doi qua tai thanh buoc duoc chon do thi co so d
   + 'toi minh chung ta ban nhan xet rang thay quan sat tinh ghi viet xac dinh '
   + 'da dang se vua van tat ca nhung nay tren hinh thanh chia nhu sau lan luot '
   + 'thu tim suy ra do vay kiem tra thong ke moi cuoi cung luong nhom hop khoang cach chua biet hoac hon kem chac luan' ).split(' ');
+// Valid prose words must not be repaired into a different mathematical subject.
+const proseWords = new Set(['chuyen']);
 export function language(text: string, labels: string[]): string {
   const protectedLabels = new Set(labels.map(labelKey));
   return symbols(text).replace(/[\p{L}\p{N}_]+/gu, (word) => {
     if (protectedLabels.has(labelKey(word))) return labelKey(word);
     const token = fold(word);
-    if (keywords.includes(token) || token.length < 4 || /\d/u.test(token)) return token;
+    if (keywords.includes(token) || proseWords.has(token) || token.length < 4 || /\d/u.test(token)) return token;
     const close = [...new Set(keywords)].filter((key) => key.length >= 4 && editDistance(token, key) === 1);
     return close.length === 1 ? close[0]! : token;
   });

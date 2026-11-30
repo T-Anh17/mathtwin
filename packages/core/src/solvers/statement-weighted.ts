@@ -5,6 +5,7 @@ import { floydWarshall, weightedGraph } from '../graph/weighted.js';
 import { minimumMatching } from '../graph/matching.js';
 import { solveDijkstra } from './dijkstra.js';
 import { validationMessages } from '../explain/templates.vi.js';
+import { sameNumber } from '../grading/result.js';
 
 export type WeightedStatementCheck = Extract<StatementCheck, { type: 'length' | 'dijkstra_label' | 'nn_step' | 'postman_duplicate' }>;
 export interface WeightedStatementEvaluation { value: boolean | null; facts: Record<string, unknown> }
@@ -13,6 +14,8 @@ function checkLength(graph: Graph, check: Extract<StatementCheck, { type: 'lengt
   const path = checkWalk(graph, { kind: 'path', vertices: check.vertices });
   // A missing edge makes the proposition false, even if another step is ambiguous.
   if (!path.ok) return { value: false, facts: { validWalk: false, ...path.facts, reason: path.reason } };
+  if (check.terms && check.terms.length !== check.vertices.length - 1) return { value: false,
+    facts: { reason: 'terms_count', expected: check.vertices.length - 1, got: check.terms.length } };
   let length = 0;
   const ambiguousSteps: { index: number; from: string; to: string; edgeIds: string[]; weights: number[] }[] = [];
   for (let i = 1; i < check.vertices.length; i++) {
@@ -21,11 +24,13 @@ function checkLength(graph: Graph, check: Extract<StatementCheck, { type: 'lengt
     const edges = graph.edges.filter((e) => (e.u === from && e.v === to) || (e.u === to && e.v === from));
     const weights = edges.map((e) => e.w!);
     if (new Set(weights).size > 1) ambiguousSteps.push({ index: i - 1, from, to, edgeIds: edges.map(({ id }) => id), weights });
+    else if (check.terms && !sameNumber(weights[0]!, check.terms[i - 1]!)) return { value: false,
+      facts: { reason: 'written_weight', edgeId: edges[0]!.id, index: i - 1, expected: weights[0], got: check.terms[i - 1] } };
     length += weights[0]!;
   }
   return ambiguousSteps.length > 0
     ? { value: null, facts: { validWalk: true, reason: 'ambiguous_length', ambiguousSteps } }
-    : { value: length === check.value, facts: { validWalk: true, expected: length, got: check.value, walk: path.walk } };
+    : { value: (check.terms ? sameNumber(length, check.value) : length === check.value), facts: { validWalk: true, expected: length, got: check.value, walk: path.walk } };
 }
 
 function checkDijkstraLabel(graph: Graph, check: Extract<StatementCheck, { type: 'dijkstra_label' }>): WeightedStatementEvaluation {

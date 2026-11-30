@@ -66,6 +66,8 @@ export function slotClaim(text: string, vocab: WorkVocabulary, context: ProseCon
   const subject = found[0]!;
   const before = text.slice(0, subject.start);
   const after = text.slice(subject.end);
+  // A total of edges denotes weights, never cardinality, including wrapped sums.
+  if (subject.kind === 'edges' && /\btong\b/u.test(before)) return undefined;
   const rest = before + ' ' + after;
   // “Mỗi đỉnh ... bậc 4” describes degrees, not a four-vertex graph.
   if (subject.kind === 'vertices' && /\bbac\b/u.test(after)) return undefined;

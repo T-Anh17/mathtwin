@@ -31,7 +31,7 @@ export function wording(claim: ClaimBody, spec: ProblemSpec, family: WordingFami
     case 'hamilton_exists': return family.conclusion(`${claim.value ? 'Có' : 'Không có'} ${claim.kind === 'cycle' ? 'chu trình' : 'đường đi'} Hamilton${claim.reason ? ` (lý do: ${{ dirac: 'Dirac', ore: 'Ore', degree1: 'đỉnh bậc 1', forced_edges: 'cạnh bắt buộc', found: 'đã tìm thấy' }[claim.reason]})` : ''}`);
     case 'theorem': return family.conclusion(`${claim.holds ? 'Thỏa' : 'Không thỏa'} điều kiện ${claim.name === 'dirac' ? 'Dirac' : 'Ore'}`);
     case 'walk': return family.list(({ path: 'đường đi', euler_path: 'Đường đi Euler', euler_circuit: 'Chu trình Euler', hamilton_path: 'Đường đi Hamilton', hamilton_cycle: 'Chu trình Hamilton', tsp_tour: 'Chu trình người du lịch', postman_tour: 'Hành trình người đưa thư' })[claim.kind], walk(claim.vertices)); // Use visible endpoints, not internal edge identifiers.
-    case 'length': return count('Độ dài', claim.value);
+    case 'length': return claim.terms ? `${walk(claim.vertices)}: ${claim.terms.join(' + ')} = ${claim.value}` : count('Độ dài', claim.value);
     case 'shortest_length': return family.conclusion(`d(${label(claim.from)}, ${label(claim.to)}) = ${claim.value}`);
     case 'dijkstra_init': return family.conclusion(`Gán nhãn ${label(claim.source)} = 0, các đỉnh khác ∞`);
     case 'dijkstra_select': return family.select(label(claim.v));
@@ -40,6 +40,16 @@ export function wording(claim: ClaimBody, spec: ProblemSpec, family: WordingFami
     case 'postman_duplicate': return family.list('Lặp lại đường', walk(claim.vertices));
     case 'postman_base_length': return count('Tổng trọng số ban đầu', claim.value);
     case 'postman_total_length': return count('Tổng trọng số nhỏ nhất', claim.value);
+    case 'postman_route_length': {
+      const names = claim.edges.map((ref) => {
+        const edge = spec.graph.edges.find((edge) => edge.id === ref || edge.name === ref);
+        if (edge) return edge.name ?? label(edge.u) + label(edge.v);
+        let pair: unknown;
+        try { pair = JSON.parse(ref); } catch { return ref; }
+        return Array.isArray(pair) && pair.every((v) => typeof v === 'string') ? pair.map(label).join('') : ref;
+      });
+      return `${names.join(' + ')} = ${claim.terms.join(' + ')} = ${claim.value}`;
+    }
     case 'final_answer': return family.answer(typeof claim.value === 'string' ? claim.value : JSON.stringify(claim.value));
     case 'statement': return family.conclusion(`${claim.id}) ${claim.value ? 'Đúng' : 'Sai'}`);
     case 'choice': return family.conclusion(`Chọn phương án ${claim.option}`);

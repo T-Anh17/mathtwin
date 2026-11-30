@@ -104,6 +104,7 @@ function degreeAssertions(text: string, vocab: WorkVocabulary): ClaimBody[] | un
     residue = residue.replace(/^(?:[a-d]\)\s*)?/u, '');
     residue = residue.replace(/^xet\s+(?:da\s+)?do\s+thi(?:\s+g)?\s+o\s+hinh\s+[\d.]+[a-z]?\.?\s*ta\s+co\s*/u, '');
     residue = residue.replace(/^ta\s+co\s*/u, '');
+    residue = residue.replace(/^(?:voi\s+)?cac\s+dinh\s+(?:co\s+)?bac\s+la\s*:\s*/u, '');
     residue = residue.replace(/^do\s+thi(?:\s+g)?(?:\s+lien\s+thong)?\s+va\s*/u, '');
     residue = residue.replace(/^(?:[,;]\s*)+/u, '').replace(/(?:[,;]\s*)?(?:deu\s+la\s+so\s+(?:chan|le))?\s*$/u, '');
     if (residue) return undefined;
@@ -137,11 +138,11 @@ function degreeAssertions(text: string, vocab: WorkVocabulary): ClaimBody[] | un
     const value = Number(same[2]!.replace(',', '.'));
     return vertices.map((v) => ({ type: 'degree', v, value }));
   }
-  const grouped = text.match(/^\s*(?:dinh\s+)?(.+?)\s+co\s+bac\s+(-?\d+(?:[.,]\d+)?)\s*$/u);
+  const grouped = text.match(/^\s*(?:(?:cac\s+)?dinh\s+)?(.+?)\s+(?:deu\s+)?co\s+(?:bac\s+(-?\d+(?:[.,]\d+)?)|(-?\d+(?:[.,]\d+)?)\s+bac)\s*$/u);
   if (grouped) {
-    const vertices = labelList(grouped[1]!, labels);
+    const vertices = labelList(grouped[1]!.replace(/\bva\b/gu, ','), labels);
     if (!vertices.length) return undefined;
-    const value = Number(grouped[2]!.replace(',', '.'));
+    const value = Number((grouped[2] ?? grouped[3])!.replace(',', '.'));
     return vertices.map((v) => ({ type: 'degree', v, value }));
   }
   return undefined;
@@ -344,6 +345,7 @@ export function inlinePostmanSum(input: string, vocab: WorkVocabulary): ClaimBod
 /** Sum headings exist only for postman work; other tasks keep their wrapped-line reading. */
 export function isHeading(text: string, task?: WorkVocabulary['task']): boolean {
   return task === 'postman' && postmanSumHeading(text) !== undefined
+    || /^(?:ta co|nen|loi giai|bai giai)\s*:?$/u.test(text)
     || /^(?:(?:loi\s+)?giai|(?:duong di|chu trinh)(?: euler| hamilton| nguoi du lich)?|hanh trinh nguoi dua thu)\s*:$/u.test(text);
 }
 /** A syntactic grading-content guard; labels alone and explanatory prose are harmless. */
@@ -368,6 +370,61 @@ export function gradingContent(input: string, vocab: WorkVocabulary): boolean {
     || [...text.matchAll(/\b(?:chon|khoanh|danh dau|co dinh|(?:ghi|gan|doi) nhan|di den|lap lai|them canh)\b/gu)].some((action) =>
       text.slice(action.index + action[0].length).split(/[^\p{L}\p{N}_]+/u)
         .some((word) => vocab.vertexLabels.some((v) => language(v, vocab.vertexLabels) === word)));
+}
+/** Preserve case information when a short label also spells an ordinary word. */
+export function hasWrittenLabel(input: string, vocab: WorkVocabulary): boolean {
+  const labels = [...vocab.vertexLabels, ...vocab.edgeNames];
+  return [...symbols(input).matchAll(/[\p{L}\p{N}_]+/gu)].some(([token]) => {
+    if (labels.includes(token)) return true;
+    // A compact all-capitals route must not disappear as a prose word.
+    if ((token.match(/[A-Z]/gu)?.length ?? 0) >= 2 && vocab.vertexLabels.some((label) => token.startsWith(label))) return true;
+    if (!/^[A-Z\d_]+$/u.test(token)) return false;
+    const reachable = new Set([0]);
+    for (let i = 0; i < token.length; i++) if (reachable.has(i)) {
+      for (const label of labels) if (token.startsWith(label, i)) reachable.add(i + label.length);
+    }
+    return reachable.has(token.length);
+  });
+}
+/** Quantified traversal prose carries no scalar value. Assertions stay parseable. */
+const writtenQuantity = /\b(?:mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s+(?:dinh|canh|khuyen|thanh phan)\b/u;
+/** Intent has no asserted result. Never exempt a value, equality or predicate. */
+export function planningProse(input: string): boolean {
+  const text = fold(input);
+  const intent = /\b(?:(?:can|se|dinh|du kien)\s+(?:tim|tinh|dung|chon)|ta\s+(?:tim|se))\b/u.exec(text);
+  if (!intent) return false;
+  const prefix = text.slice(0, intent.index);
+  if (!/^de\b/u.test(text) && /\b(?:duong|chu trinh|lo trinh|hanh trinh|tuyen)\b/u.test(prefix)) return false;
+  return !/\d|[=+?]|\bla\b|\b(?:khong|chua|chang|hoac)\b/u.test(text)
+    && !/(?:→|-)\s*[\p{L}\p{N}_]+\s*(?:→|-)/u.test(text);
+}
+/** Stronger N4 guard is for an entirely unrecognized line, never a sibling clause. */
+export function unparsedContent(input: string, vocab: WorkVocabulary): boolean {
+  if (planningProse(input) || qualitativeProse(input, vocab)) return false;
+  if (gradingContent(input, vocab)) return true;
+  const text = fold(input);
+  const withoutLabels = text.split(/([^\p{L}\p{N}_])/u).map((word) => vocab.vertexLabels.some((v) => fold(v) === word) ? '' : word).join('');
+  // Descriptions approved in batches 3.2/3.3 do not assert a checkable result.
+  if (/\b(?:cap nhat nhan|di lan luot qua canh|ghep cap|cung nhan .* lam dau mut|truoc khi|bat dau qua canh|qua canh .+ doi nhan)\b/u.test(text)
+    && !/\d|[=?]|\b(?:khong|chua|chang|hoac)\b/u.test(withoutLabels)) return false;
+  return hasWrittenLabel(input, vocab) || writtenQuantity.test(text) || /\b(?:khong|chua|chang|sai|hoac)\b/u.test(text);
+}
+export function qualitativeProse(input: string, vocab: WorkVocabulary): boolean {
+  if (planningProse(input)) return true;
+  // "Chưa thăm" qualifies an algorithm's candidate set, not a negative
+  // assertion about a named vertex. Keep this established procedural prose.
+  if (/^moi buoc\b/u.test(fold(input)) && !hasWrittenLabel(input, vocab)
+    && !/\d|[=+?]|\b(?:khong|chua|chang|hoac)\b/u.test(fold(input).replace(/\bchua tham\b/gu, ''))) return true;
+  const text = fold(input).replace(/\b(?:dung|it nhat)\s+(?:1|mot)\s+lan\b/gu, '');
+  if (/\d|=|\+|[?]|\b(?:khong|chua|chang|sai|hoac)\b/u.test(text) || writtenQuantity.test(text) || hasWrittenLabel(input, vocab)) return false;
+  if (vocab.task === 'postman' && /^tong (?:trong so|do dai|cac canh)\b/u.test(text)) return false;
+  const judgments = fold(input.normalize('NFC').replace(/(?<![\p{L}])dùng(?![\p{L}])/giu, '')).replace(/\b(?:dung|it nhat)\s+(?:1|mot)\s+lan\b/gu, '');
+  if (/\b(?:dung|sai|true|false|dap so|dap an|ket luan|ket qua|kl|chon)\b|^[ds][.;]?$/u.test(judgments)
+    || /(?:^|\s)[a-d][).:]\s*[ds](?:$|[\s.;,])/u.test(judgments) || /\bve\b.*\bmot net\b/u.test(text)) return false;
+  // These noun predicates have established claim parsers even without a value.
+  if (/\b(?:bac|lien thong|dirac|ore)\b/u.test(text)
+    || /\b(?:co|ton tai|la)\b.*\b(?:euler|hamilton)\b/u.test(text) && !/\btheo thuat\b/u.test(text)) return false;
+  return true;
 }
 function finalValue(text: string, vocab: WorkVocabulary): unknown {
   const clean = text.replace(/[.]$/u, '').trim();
@@ -401,6 +458,7 @@ export function proseClause(input: string, vocab: WorkVocabulary, context: Prose
   const labels = vocab.vertexLabels;
   let text = language(input, labels).replace(/[.;]$/u, '').trim();
   text = text.replace(/^(?:[-•]\s*|={1,2}>\s*)/u, '').replace(/^(?:em ghi|quan sat)\s*:\s*/u, '');
+  if (qualitativeProse(input, vocab)) return [];
   if (vocab.task === 'postman' && context.postmanSum) {
     const arithmetic = text.match(/^(?:s\s*=\s*)?(\d+(?:[.,]\d+)?(?:\s*\+\s*\d+(?:[.,]\d+)?)*)\s*=\s*(\d+(?:[.,]\d+)?)\s*$/u);
     if (arithmetic) {

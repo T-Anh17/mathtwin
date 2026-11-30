@@ -30,6 +30,7 @@ function gradeSubject(f: Record<string, unknown>): string {
     case 'degree': return `bậc của đỉnh ${f.vertexLabel}`;
     case 'degree_sum': return 'tổng bậc';
     case 'postman_base_length': return 'tổng trọng số ban đầu';
+    case 'postman_route_length': return 'tổng độ dài hành trình theo các cạnh';
     case 'postman_total_length': return 'tổng trọng số hành trình ngắn nhất';
     case 'dijkstra_label': return `nhãn tại ${f.vertexLabel}`;
     case 'dijkstra_select': return 'đỉnh được khoanh';
@@ -157,6 +158,9 @@ export const gradeTemplates = {
         if (facts.claimType === 'walk') return prefix + `đường đã nêu có độ dài ${gradeValue(facts.displayGot)}, trong khi độ dài ngắn nhất là ${gradeValue(facts.displayExpected)}. Hãy truy vết lại theo các nhãn ngắn nhất.`;
         return prefix + comparison + '. Hãy sửa kết luận theo kết quả đã kiểm tra.';
       case 'HIEU_SAI_DE':
+        if (facts.reason === 'written_weight') return prefix + `trọng số cạnh ${gradeValue(facts.edgeLabel)} đúng là ${gradeValue(facts.expected)}, bài chép ${gradeValue(facts.got)}. Hãy kiểm tra số hạng ứng với cạnh này.`;
+        if (facts.reason === 'terms_count') return prefix + `cần ${gradeValue(facts.expected)} số hạng, bài có ${gradeValue(facts.got)}. Hãy ghép mỗi cạnh với đúng một trọng số.`;
+        if (facts.reason === 'unknown_written_edge' || facts.reason === 'written_edge_coverage' || facts.reason === 'unpaired_odd_vertices' || facts.claimType === 'postman_route_length' && facts.reason === 'missing_edges') return prefix + 'Danh sách cạnh chưa tạo thành hành trình khép kín qua đủ mọi cạnh. Hãy kiểm tra tên cạnh, số lần lặp và các đỉnh bậc lẻ.';
         if (facts.claimType === 'postman_base_length' && facts.reason === 'terms_mismatch') {
           const terms = Array.isArray(facts.gotTerms) ? facts.gotTerms.map(gradeValue).join(' + ') : '';
           return prefix + `bài cộng ${terms}, nhưng trọng số các cạnh là ${gradeValue(facts.expectedTerms)}: `

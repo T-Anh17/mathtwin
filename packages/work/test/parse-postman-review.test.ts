@@ -147,13 +147,18 @@ describe('sum headings outside postman keep their earlier reading (round 2, poin
     expect(parsed.steps).toMatchObject([
       { claim: { type: 'walk', kind: 'tsp_tour', vertices: ['A', 'B', 'C', 'A'] } },
       { lines: [1, 2], claim: { type: 'length', vertices: ['A', 'B', 'C', 'A'], value: 12 } },
+      ...(heading.includes('nhỏ nhất') ? [{ lines: [1, 2], claim: { type: 'final_answer', value: 12 } }] : []),
     ]);
     expect(parsed.unchecked).toEqual([]);
     expect(gradeWork(tsp, parsed).result.verdict).toBe('DUNG');
   });
   it('joins a shortest-path length heading with its value', () => {
     const parsed = parseWork(lines(['Đường đi ngắn nhất: A - C', 'Tổng độ dài:', '5']), other('shortest_path'));
-    expect(parsed.steps).toMatchObject([{ lines: [1, 2], claim: { type: 'final_answer', value: 5 } }]);
+    expect(parsed.steps).toMatchObject([
+      { claim: { type: 'walk', kind: 'path', vertices: ['A', 'C'] } },
+      { lines: [1, 2], claim: { type: 'length', vertices: ['A', 'C'], value: 5 } },
+      { lines: [1, 2], claim: { type: 'final_answer', value: 5 } },
+    ]);
     expect(gradeWork(path, parsed).result.verdict).not.toBe('SAI');
   });
 });

@@ -10,6 +10,7 @@ import { relevantUncertainty, uncertainEdge } from './grading/uncertainty.js';
 import { gradeTemplates } from './explain/templates.vi.js';
 import { degrees } from './graph/basic.js';
 import { solveHamilton } from './solvers/hamilton.js';
+import { checkRouteSum, checkWrittenTerms } from './grading/written-sums.js';
 
 /** Grade ordered assertions, preserving the first failure and recovering true state. */
 export function grade(spec: ProblemSpec, claims: Claim[], opts: { confThreshold?: number } = {}): GradeResult {
@@ -63,12 +64,21 @@ function createClaimChecker(spec: ProblemSpec, sorted: Claim[], solution: Soluti
   return (claim: Claim): CheckResult => {
     switch (claim.type) {
       case 'dijkstra_init': case 'dijkstra_select': case 'dijkstra_label': case 'nn_step': case 'postman_duplicate': return algorithm.check(claim);
+      case 'postman_route_length': {
+        if (spec.task.type !== 'postman' || !object(solution.answer) || solution.answer.exists !== true || typeof solution.answer.duplicateLength !== 'number') return skip('wrong_task');
+        return checkRouteSum(spec.graph, claim, solution.answer.duplicateLength);
+      }
       case 'postman_base_length': case 'postman_total_length': {
         if (spec.task.type !== 'postman' || !object(solution.answer) || solution.answer.exists !== true) return skip('wrong_task');
         const answer = solution.answer;
         const expected = claim.type === 'postman_base_length' ? answer.baseLength : answer.length;
         if (typeof expected !== 'number' || spec.graph.edges.some((edge) => edge.w === undefined)) return skip('missing_weights');
         const actualSum = claim.terms.reduce((sum, term) => sum + term, 0);
+        if (claim.edges) {
+          const checked = checkWrittenTerms(spec.graph, claim.edges, claim.terms);
+          if ('status' in checked) return checked;
+          if (claim.type === 'postman_base_length' && (new Set(checked.ids).size !== spec.graph.edges.length || checked.ids.length !== spec.graph.edges.length)) return fail('HIEU_SAI_DE', { reason: 'written_edge_coverage', expected: spec.graph.edges.length, got: checked.ids.length });
+        }
         if (claim.type === 'postman_base_length' && claim.terms.length < 2
           || claim.type === 'postman_total_length' && claim.terms.length !== 2
           || !claim.terms.every(Number.isFinite) || !Number.isFinite(claim.value)) return skip('invalid_arithmetic');

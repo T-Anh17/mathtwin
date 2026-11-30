@@ -114,7 +114,7 @@ describe('review 3.3-r1 grammatical slots', () => {
     expect(body('Nhãn của đỉnh B chưa biết')).toEqual([]);
     expect(body('Mục 2: số đỉnh có giá trị 4')).toEqual([{type:'vertex_count',value:4}]);
     expect(body('Nhãn của đỉnh B có giá trị 1,5, từ C')).toEqual([{type:'dijkstra_label',v:'B',value:1.5,via:'C'}]);
-    expect(parseWork(lines(['A → B → C','Tổng quãng đường có giá trị 4']),vocab).steps[1]!.claim).toMatchObject({type:'length',value:4,vertices:['A','B','C']});
+    expect(parseWork(lines(['A → B → C','Tổng quãng đường có giá trị 4']),vocab).steps).toMatchObject([{claim:{type:'length',value:4,vertices:['A','B','C']}}]);
     for (const prefix of ['Nhận xét:', 'Ghi lại:', 'Ghi nhận']) for (const connector of [':', 'là', 'bằng', 'có giá trị']) {
       expect(body(`${prefix} Số đỉnh ${connector} 4`)).toEqual([{type:'vertex_count',value:4}]);
       expect(body(`${prefix} Số cạnh ${connector} 7`)).toEqual([{type:'edge_count',value:7}]);

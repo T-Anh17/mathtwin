@@ -2,12 +2,14 @@ import type { ClaimBody } from '@mathtwin/core';
 import type { ParsedWork, WorkIssueCode, WorkLine, WorkVocabulary } from '../types.js';
 import { workMessages } from '../messages.vi.js';
 import { labelList, LabelError } from './labels.js';
-import { gradingContent, inlinePostmanSum, isHeading, postmanSumHeading, proseClause, splitClauses, walkKind } from './prose.js';
+import { gradingContent, inlinePostmanSum, isHeading, postmanSumHeading, proseClause, splitClauses, unparsedContent, walkKind } from './prose.js';
 import type { ProseContext } from './prose.js';
 import { fold, language, sameQuestion, symbols } from './text.js';
 import { parseTable, tableLike } from './table.js';
 import { clauseEvidence, readingConfidence, stepConfidence } from './confidence.js';
 import { strikeUncertain } from '../strikes.js';
+import { parseNarrative } from './narrative.js';
+import type { NumberedRoutes } from './narrative.js';
 
 interface ItemPrefix { text: string; statementId?: string; ambiguous: boolean }
 /** Join a wrapped proposition only at a syntactic continuation point. */
@@ -15,6 +17,8 @@ function joinsLogicalLine(previous: WorkLine, next: WorkLine, task: WorkVocabula
   const before = symbols(previous.text).trim();
   const after = symbols(next.text).trim();
   if (!before || !after) return false;
+  // A completed scalar equality is not a heading for another independent sum.
+  if (/^=/u.test(after) && /=\s*-?\d+(?:[.,]\d+)?\s*$/u.test(before)) return false;
   const heading = language(before, []);
   if (isHeading(heading, task) || task === 'postman' && /^tong (?:trong so|do dai)\b[^=\d]*$/u.test(heading)) return false;
   if (/(?:→|-)\s*$/u.test(before)) return !/[=()]/u.test(after) && /^(?:[\p{L}\p{N}_\s→,\-]+)[.]?$/u.test(after);
@@ -58,6 +62,7 @@ function itemJudgment(text: string, statementId: string | undefined): { body?: C
 export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { confThreshold?: number }): ParsedWork {
   const parsed: ParsedWork = { steps: [], ignored: [], unchecked: [], issues: [] };
   const context: ProseContext = {};
+  const numberedRoutes: NumberedRoutes = new Map();
   const threshold = opts?.confThreshold ?? 0.85;
   const ordered = [...lines].sort((a, b) => a.page - b.page || a.index - b.index);
   const ignoredReason = (line: WorkLine): ParsedWork['ignored'][number]['reason'] | undefined => {
@@ -82,13 +87,13 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
   const issue = (code: keyof typeof workMessages, sources: WorkLine[], severity: 'blocking' | 'warning' = 'blocking'): void => {
     parsed.issues.push({ code: code as WorkIssueCode, severity, lines: sources.map((l) => l.index), message: workMessages[code] });
   };
-  const append = (body: ClaimBody, sources: WorkLine[], origin: 'text' | 'table' | 'inferred', evidence = sources): void => {
+  const append = (body: ClaimBody, sources: WorkLine[], origin: 'text' | 'table' | 'inferred', evidence = sources, literal = false): void => {
     const first = sources[0]!;
     const boxes = sources.flatMap((s) => s.box && s.page === first.page ? [s.box] : []);
     const samePage = sources.filter((s) => s.page === first.page);
     const box: [number, number, number, number] | undefined = boxes.length === samePage.length
       ? [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))] : undefined;
-    const conf = Math.min(...evidence.map((s) => stepConfidence(s, body, vocab, threshold)),
+    const conf = Math.min(...evidence.map((s) => literal ? readingConfidence(s) : stepConfidence(s, body, vocab, threshold)),
       ...sources.filter((s) => s.conf < 0.5).map((s) => s.conf), origin === 'inferred' ? threshold - 0.01 : 1);
     parsed.steps.push({ claim: { ...body, step: parsed.steps.length + 1, raw: sources.map((s) => s.text).join('\n'), conf, ...(box ? { box } : {}) },
       lines: sources.map((s) => s.index), page: first.page, ...(box ? { box } : {}), candidates: [body], origin });
@@ -102,11 +107,23 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
   for (let i = 0; i < ordered.length; i++) {
     const line = ordered[i]!;
     // A heading can bind only the next logical line, including wrapped sums.
-    const { postmanSum, postmanHeading } = context;
-    delete context.postmanSum; delete context.postmanHeading;
+    const { postmanSum, postmanHeading, walk, kind } = context;
+    delete context.postmanSum; delete context.postmanHeading; delete context.walk; delete context.kind;
     const ignored = ignoredReason(line);
     if (ignored) {
       parsed.ignored.push({ line: line.index, reason: ignored });
+      if (ignored === 'empty') {
+        if (postmanSum) context.postmanSum = postmanSum;
+        if (postmanHeading) context.postmanHeading = postmanHeading;
+        if (walk) context.walk = walk;
+        if (kind) context.kind = kind;
+      }
+      // A confidently deleted correction is not an intervening proposition.
+      // Keep the pre-existing walk binding, but never extend a sum heading.
+      if (ignored === 'struck') {
+        if (walk) context.walk = walk;
+        if (kind) context.kind = kind;
+      }
       if (ignored === 'figure' && /\d|=|[\p{L}]/u.test(line.text)) issue('figure_annotations', [line], 'warning');
       continue;
     }
@@ -120,6 +137,34 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       const found = vocab.task === 'shortest_path' ? parseTable(sources, vocab) : undefined;
       if (found) for (const entry of found) append(entry.body, entry.sources, entry.inferred ? 'inferred' : 'table', entry.evidence);
       else { parsed.unchecked.push(...sources.map((s) => s.index)); issue('table_unrecognized', sources, 'warning'); }
+      continue;
+    }
+    const narrativeLines: WorkLine[] = [];
+    const narrativePositions: number[] = [];
+    for (let position = i; position < ordered.length && narrativeLines.length < 6; position++) {
+      const next = ordered[position]!;
+      const reason = ignoredReason(next);
+      if (reason === 'empty') continue;
+      if (reason || tableLines.has(next.index)) break;
+      narrativeLines.push(next);
+      narrativePositions.push(position);
+    }
+    const narrative = parseNarrative(narrativeLines, vocab, numberedRoutes, threshold);
+    if (narrative) {
+      if (narrative.prose) for (const source of narrativeLines.slice(0, narrative.count)) parsed.ignored.push({ line: source.index, reason: 'prose' });
+      if (narrative.unchecked) {
+        const sources = narrativeLines.slice(0, narrative.count);
+        parsed.unchecked.push(...sources.map((source) => source.index)); issue('unparsed_line', sources);
+      }
+      for (const entry of narrative.entries) append(entry.body, entry.sources, 'text', entry.sources, true);
+      if (narrative.entries.some(({ body }) => body.type === 'length' || body.type === 'postman_base_length' || body.type === 'postman_total_length')) delete context.walk;
+      for (const route of narrative.routes ?? []) {
+        const previous = numberedRoutes.get(route.number);
+        numberedRoutes.set(route.number, previous === undefined ? route.vertices : null);
+      }
+      const end = narrativePositions[narrative.count - 1]!;
+      for (const source of ordered.slice(i, end + 1)) if (ignoredReason(source) === 'empty') parsed.ignored.push({ line: source.index, reason: 'empty' });
+      i = end;
       continue;
     }
     const sources = [line];
@@ -162,6 +207,8 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       // later sentence suppress an independently complete preceding claim.
       const clauses = algorithm ? parseText.split(/(?<=[.])\s+/u).filter(Boolean) : splitClauses(parseText, vocab);
       const local: ProseContext = { ...context };
+      if (walk) local.walk = walk;
+      if (kind) local.kind = kind;
       if (postmanSum && !item.body) { local.postmanSum = postmanSum; if (postmanHeading) local.postmanHeading = postmanHeading; }
       local.lastGradingLine = !ordered.slice(i + 1).some((next) => !ignoredReason(next)
         && (next.region === 'table' || gradingContent(next.text, vocab) || (() => {
@@ -197,6 +244,8 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
           const { body, clause } = bodies[index]!;
           append(body, sources, 'text', clauseEvidence(sources, clause, body));
         }
+      } else if (!bodies.length && unparsedContent(parseText, vocab)) {
+        parsed.unchecked.push(...sources.map((source) => source.index)); issue('unparsed_line', sources);
       } else if (!bodies.length) {
         for (const source of sources) {
           if (readingConfidence(source) < threshold) { parsed.unchecked.push(source.index); issue('unparsed_line', [source]); }

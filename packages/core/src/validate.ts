@@ -145,6 +145,9 @@ export function validateSpec(spec: ProblemSpec): { ok: boolean; errors: string[]
       case 'length':
         vertexList(value.vertices, `${path}.vertices`);
         numericValue();
+        if (value.terms !== undefined && array(value.terms, `${path}.terms`)) value.terms.forEach((term, index) => {
+          if (typeof term !== 'number' || !Number.isFinite(term)) add(`${path}.terms[${index}]`, messages.number);
+        });
         break;
       case 'dijkstra_init': case 'dijkstra_select':
         add(`${path}.type`, messages.standaloneDijkstra);

@@ -68,14 +68,15 @@ export type ClaimBody =
   | { type: 'hamilton_exists'; kind: 'path' | 'cycle'; value: boolean; reason?: 'dirac' | 'ore' | 'degree1' | 'forced_edges' | 'found' }
   | { type: 'theorem'; name: 'dirac' | 'ore'; holds: boolean }
   | { type: 'walk'; kind: 'path' | 'euler_path' | 'euler_circuit' | 'hamilton_path' | 'hamilton_cycle' | 'tsp_tour' | 'postman_tour'; vertices: VertexId[]; edgeIds?: string[] }
-  | { type: 'length'; vertices: VertexId[]; value: number }
+  | { type: 'length'; vertices: VertexId[]; value: number; terms?: number[] }
   | { type: 'dijkstra_init'; source: VertexId }
   /** `implicit` records the conventional first selection of a written source. */
   | { type: 'dijkstra_select'; v: VertexId; implicit?: boolean }
   | { type: 'dijkstra_label'; v: VertexId; value: number | null; via?: VertexId }
   | { type: 'nn_step'; from: VertexId; to: VertexId }
   | { type: 'postman_duplicate'; vertices: VertexId[] }
-  | { type: 'postman_base_length' | 'postman_total_length'; terms: number[]; value: number }
+  | { type: 'postman_base_length' | 'postman_total_length'; terms: number[]; value: number; edges?: string[] }
+  | { type: 'postman_route_length'; edges: string[]; terms: number[]; value: number }
   | { type: 'shortest_length'; from: VertexId; to: VertexId; value: number }
   | { type: 'final_answer'; value: unknown }
   | { type: 'statement'; id: string; value: boolean }
@@ -83,7 +84,7 @@ export type ClaimBody =
 
 /** Statement items are independent; source/start are required by runtime validation. */
 export type StatementCheck =
-  | Exclude<ClaimBody, { type: 'vertex_list' | 'edge_list' | 'loop_count' | 'odd_count' | 'component_count' | 'statement' | 'choice' | 'final_answer' | 'dijkstra_init' | 'dijkstra_select' | 'dijkstra_label' | 'nn_step' | 'postman_base_length' | 'postman_total_length' }>
+  | Exclude<ClaimBody, { type: 'vertex_list' | 'edge_list' | 'loop_count' | 'odd_count' | 'component_count' | 'statement' | 'choice' | 'final_answer' | 'dijkstra_init' | 'dijkstra_select' | 'dijkstra_label' | 'nn_step' | 'postman_base_length' | 'postman_total_length' | 'postman_route_length' }>
   | (Extract<ClaimBody, { type: 'dijkstra_label' }> & { source?: VertexId })
   | (Extract<ClaimBody, { type: 'nn_step' }> & { start?: VertexId });
 
