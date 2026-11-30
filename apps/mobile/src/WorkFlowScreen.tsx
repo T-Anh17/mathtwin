@@ -63,14 +63,14 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
     void (async () => {
       let acquired = false;
       try {
-        await readers.activity?.(true); acquired = true;
+        await readers.workActivity?.(true); acquired = true;
         await readWorkPages({ count: s.workPhotos.length, reader: readers.text, vocab: vocabularyOf(s.spec!), signal: abort.signal,
           saved: current.current.workPages ?? [], load, progress: (p) => { if (live) setPage(p); },
           checkpoint: async (reading) => { if (live && !abort.signal.aborted) await onEvent({ type: 'work_page', reading }); } });
         if (live && !abort.signal.aborted) await onEvent({ type: 'work_read', lines: [], ms: 0 });
       } catch (e) { if (live) setError(readingError(e)); }
       finally {
-        try { if (acquired) await readers.activity?.(false); }
+        try { if (acquired) await readers.workActivity?.(false); }
         catch (e) { if (live) setError(readingError(e)); }
         if (live) setWorking(false);
       }
@@ -188,7 +188,8 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
       <button className="btn btn-primary btn-block" disabled={!s.workPhotos.length || !readerReady || busy || working} onClick={() => void action(async () => {
         await onEvent({ type: 'work_photos', photos: s.workPhotos });
       })}>{m.read}</button>
-    </>}{alert}<button className="btn btn-outline btn-block" disabled={busy} onClick={switchManual}>{m.manual}</button>
+    </>}{alert}{error && onSettings && <button className="btn btn-outline btn-block" disabled={working || busy} onClick={onSettings}>{problemVi.settings}</button>}
+    <button className="btn btn-outline btn-block" disabled={busy} onClick={switchManual}>{m.manual}</button>
   </div></div>;
 }
 

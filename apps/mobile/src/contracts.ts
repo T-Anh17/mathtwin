@@ -3,8 +3,8 @@ import type { DryConfig } from '@mathtwin/reader-llamacpp-shared';
 import type { ProblemSpec } from '@mathtwin/core';
 import type { ParsedWork, WorkGrade, WorkLine } from '@mathtwin/work';
 
-export type Model = 'a' | 'b' | 'c';
-/** Benchmark engines: llama.cpp A/B, WASM OCR C, or D (pure-TS hand-drawn graph structure reader, no model file). */
+export type Model = 'a' | 'b' | 'c' | 'h';
+/** Benchmark engines: llama.cpp A/B, WASM OCR C/H, or D (pure-TS figure reader, no model file). */
 export type BenchModel = Model | 'd';
 export interface DeviceInfo {
   manufacturer: string; model: string; android: string; sdk: number; cores: number;
@@ -32,7 +32,7 @@ export interface MobilePlugin {
   importModel(options: { model: Model }): Promise<void>;
   start(options: { model: 'a' | 'b'; threads: number; minRamGb: number; allowLowRam: boolean }): Promise<Session>;
   status(): Promise<ServerState>;
-  ocrModels(): Promise<{ detector: string; encoder: string; decoder: string; config: unknown; verifyMs: number }>;
+  ocrModels(options?: { model: 'c' | 'h' }): Promise<{ detector: string; encoder: string; decoder: string; config: unknown; vocabulary?: string; verifyMs: number }>;
   appMemory(): Promise<{ rssMemoryMb?: number; peakMemoryMb?: number; memoryPressure?: MemoryPressure }>;
   stop(): Promise<void>;
   setBenchmarkState(options: { running: boolean; backgroundIdleMinutes: number }): Promise<void>;

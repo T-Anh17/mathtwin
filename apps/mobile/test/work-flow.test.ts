@@ -20,6 +20,53 @@ const photo = (id: string, page = 0) => ({ id, page, width: 100, height: 100 });
 const fresh = () => reduce(createSession('w', '2026-11-18T00:00:00Z'), { type: 'manual_spec', spec });
 const noop = () => {};
 
+it('H without regions requires a crop, retains every excluded line, and restores a distant claim', async () => {
+  const raw = [line(), { ...line('Đồ thị có 3 đỉnh.'), index: 1, box: [50, 0, 950, 60] as [number, number, number, number] }]
+    .map(({ region: _region, regionConf: _regionConf, ...rest }) => rest);
+  let calls = 0;
+  const reader: TextReader = { engine: 'offline:vietocr-hw-onnx', wholePage: true, readLines: async () => {
+    calls++; return { lines: raw, usage: { engine: 'offline:vietocr-hw-onnx', passes: 1, latencyMs: 1 } };
+  } };
+  let s = reduce(fresh(), { type: 'work_photos', photos: [photo('h')] });
+  await readWorkPages({ count: 1, reader, vocab: vocabularyOf(spec), signal: new AbortController().signal,
+    load: async () => img, progress: noop, checkpoint: async (reading) => { s = reduce(s, { type: 'work_page', reading }); } });
+  expect(calls).toBe(1);
+  expect(s.workPages![0]).toMatchObject({ needsRegion: true, inspected: true });
+  expect(reduce(s, { type: 'work_read', lines: [], ms: 0 }).stage).toBe('work_reading');
+  const reading = await readWorkRegion(img, s.workPages![0]!, [0, 450, 1000, 620], reader, vocabularyOf(spec), new AbortController().signal);
+  expect(calls).toBe(1); // Located H rows need no second inference.
+  s = reduce(s, { type: 'work_page', reading });
+  s = reduce(s, { type: 'work_read', lines: [], ms: 0 });
+  expect(s.workLines.map((l) => l.text).sort()).toEqual(raw.map((l) => l.text).sort());
+  const ignored = ignoredWorkLines(s.workLines, s.workPages!);
+  expect(ignored.map((l) => l.text)).toEqual(['Đồ thị có 3 đỉnh.']);
+  expect(s.workGrade?.questions).toContainEqual(expect.objectContaining({ kind: 'region', lines: [ignored[0]!.index] }));
+  s = reduce(s, { type: 'work_answer', answer: { line: ignored[0]!.index, region: 'question' } });
+  expect(s.workGrade?.result.verdict).toBe('CAN_XAC_NHAN');
+  s = reduce(s, { type: 'review_ack' });
+  expect(s.workGrade?.result.verdict).toBe('DUNG');
+  s = reduce(s, { type: 'work_restore', line: ignored[0]!.index });
+  expect(s.reviewAcknowledged).toBe(false); expect(s.workGrade?.result.verdict).toBe('SAI');
+});
+
+it('H decode-limit rows including empty text become reading questions and survive checkpoints', async () => {
+  const reader: TextReader = { engine: 'offline:vietocr-hw-onnx', wholePage: true, readLines: async () => ({
+    lines: [{ ...line(''), truncated: true, truncationReason: 'decode_limit' }],
+    usage: { engine: 'offline:vietocr-hw-onnx', passes: 1, latencyMs: 1 },
+  }) };
+  let s = reduce(fresh(), { type: 'work_photos', photos: [photo('h')] });
+  await readWorkPages({ count: 1, reader, vocab: vocabularyOf(spec), signal: new AbortController().signal, load: async () => img,
+    progress: noop, checkpoint: async (reading) => { s = reduce(s, { type: 'work_page', reading }); } });
+  expect(s.workPages![0]!.raw[0]).toMatchObject({ missing: true, conf: 0, truncated: true });
+  s = reduce(s, { type: 'work_read', lines: [], ms: 0 });
+  expect(s.workGrade?.result.verdict).toBe('CAN_XAC_NHAN');
+  expect(s.workGrade?.questions).toContainEqual(expect.objectContaining({ kind: 'reading', lines: [0] }));
+  s = reduce(s, { type: 'work_answer', answer: { line: 0, text: 'Đồ thị có 2 đỉnh.' } });
+  expect(s.workGrade?.result.verdict).toBe('CAN_XAC_NHAN');
+  s = reduce(s, { type: 'review_ack' });
+  expect(s.workGrade?.result.verdict).toBe('DUNG');
+});
+
 it('offers a one-tap proposal without applying it until confirmation; no usable box requires drawing', async () => {
   const raw = [{ ...line(), regionConf: .2 }];
   const reading = processWorkPage(img, { page: 0, raw, lines: [], ms: 0, needsRegion: true });
@@ -42,7 +89,7 @@ it('restores a near-region excluded error, regrades, clears acknowledgment, and 
   expect(s.workGrade?.questions[0]?.kind).toBe('region');
   s = reduce(s, { type: 'work_answer', answer: { line: 1, region: 'question' } });
   s = reduce(s, { type: 'review_ack' }); expect(s.workGrade?.result.verdict).toBe('DUNG');
-  const ignored = ignoredWorkLines(s.workLines, s.workPages!); expect(ignored.map((l) => l.index)).toEqual([1]);
+  const ignored = ignoredWorkLines(s.workLines, s.workPages!); expect(ignored.map((l) => l.index)).toEqual([1, 2]);
   const html = renderToStaticMarkup(createElement(WorkScreen, { spec, initialLines: s.workLines, pages: [], grade: s.workGrade!,
     ignoredLines: ignored, onRestore: noop, onAnswers: noop, onBack: noop }));
   expect(html).toContain(`<details class="card"><summary>${workVi.ignored}`); expect(html).toContain(workVi.restore);

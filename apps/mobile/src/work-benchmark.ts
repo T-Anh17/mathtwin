@@ -16,13 +16,13 @@ export function readWorkSpecs(json: string): Record<string, ProblemSpec> {
 }
 
 /** B emits original-image pixels; C already emits normalized 0–1000 boxes. */
-export function normalizedWorkLines(text: TextLine[], image: PreparedImage, model: 'b' | 'c'): TextLine[] {
+export function normalizedWorkLines(text: TextLine[], image: PreparedImage, model: 'b' | 'c' | 'h'): TextLine[] {
   return text.map((line) => ({ ...line, ...(model === 'b' && line.box ? {
     box: line.box.map((value, axis) => value / (axis % 2 === 0 ? image.width : image.height) * 1000) as [number, number, number, number],
   } : {}) }));
 }
 export function benchmarkWork(spec: ProblemSpec, text: TextLine[], image: PreparedImage) {
-  const lines: WorkLine[] = text.map((line, index) => ({ ...line, index, page: 0 }));
+  const lines: WorkLine[] = text.map((line, index) => ({ ...line, ...('truncated' in line && line.truncated === true ? { missing: true, conf: 0 } : {}), index, page: 0 }));
   const strikes = detectStrikes(image, lines);
   return reviewWork(spec, lines.map((line, index) => ({ ...line, struck: strikes[index]!.struck, strikeScore: strikes[index]!.score })));
 }

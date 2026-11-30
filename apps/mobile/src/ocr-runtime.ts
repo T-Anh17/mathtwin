@@ -1,4 +1,4 @@
-import { VietOcrReader, missingVietnameseChars, parseVietOcrConfig } from '@mathtwin/reader-ocr-shared';
+import { HandwrittenLineReader, parseHandwrittenVocabulary, VietOcrReader, missingVietnameseChars, parseVietOcrConfig } from '@mathtwin/reader-ocr-shared';
 import type { OrtLike } from '@mathtwin/reader-ocr-shared';
 import type { Tensor } from 'onnxruntime-web/wasm';
 import type { OcrOutput, OcrRequest } from './ocr.js';
@@ -23,10 +23,14 @@ export async function readOcr(request: OcrRequest, runtime: WebOrt, assets: { wa
       ? new runtime.Tensor('float32', data as Float32Array, dims)
       : new runtime.Tensor('int64', data as BigInt64Array, dims),
   };
-  const config = parseVietOcrConfig(request.models.config);
-  if (missingVietnameseChars(config.vocab).length) throw { code: 'invalid_config' };
   const began = performance.now();
-  const reader = await VietOcrReader.create(ort, request.models, config, signal);
+  const reader = request.model === 'h'
+    ? await HandwrittenLineReader.create(ort, request.models, parseHandwrittenVocabulary(request.models.vocabulary ?? ''), signal, { ratio: 1.8, gap: 2.5, threshold: .3 })
+    : await (async () => {
+      const config = parseVietOcrConfig(request.models.config);
+      if (missingVietnameseChars(config.vocab).length) throw { code: 'invalid_config' };
+      return VietOcrReader.create(ort, request.models, config, signal);
+    })();
   const loadMs = performance.now() - began;
   try {
     const linePasses: OcrOutput['linePasses'] = [];

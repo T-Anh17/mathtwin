@@ -6,6 +6,23 @@ import type { Benchmark } from '../src/benchmark.js';
 
 const image = { width: 2000, height: 1000, pixels: new Uint8ClampedArray(0) };
 describe('4.2 production B adapter', () => {
+  it('uses H whole pages for work without acquiring B lifecycle or rescaling boxes', async () => {
+    const calls: Parameters<Benchmark['run']>[] = [], lifecycle: boolean[] = [];
+    const run: Benchmark['run'] = async (...args) => {
+      calls.push(args);
+      return { id: 'work', engine: 'offline:vietocr-hw-onnx', config: args[1], imageSource: 'gallery',
+        linePasses: [{ lines: [{ text: 'A', conf: 1, alternatives: [], box: [10, 20, 30, 40] }], usage: { engine: 'offline:vietocr-hw-onnx', passes: 1, latencyMs: 1 } }],
+        usage: { engine: 'offline:vietocr-hw-onnx', passes: 1, latencyMs: 1 }, totalMs: 1, modelLoadMs: 0, modelVerifyMs: 0, reusedModel: false };
+    };
+    const readers = createProblemReaders({ run }, { setBenchmarkState: async ({ running }) => { lifecycle.push(running); } }, () => '', previewReaders().figure!);
+    const signal = new AbortController().signal;
+    const result = await readers.text.readLines([image], signal);
+    expect(readers.text.wholePage).toBe(true); expect(readers.text.engine).toBe('offline:vietocr-hw-onnx');
+    expect(calls[0]?.[1]).toMatchObject({ model: 'h', mode: 'lines', passes: 1 });
+    expect(calls[0]?.[2]).toBe(signal); expect(result.lines[0]?.box).toEqual([10, 20, 30, 40]);
+    expect(lifecycle).toEqual([]);
+    await readers.workActivity!(true); await readers.workActivity!(false); expect(lifecycle).toEqual([true, false]);
+  });
   it('uses B only, forwards cancellation, restores lifecycle and normalizes original-pixel boxes', async () => {
     const outcome = await previewReaders().problem([]);
     outcome.drafts[0]!.vertices[0]!.box = [200, 300, 360, 380];

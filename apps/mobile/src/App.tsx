@@ -20,8 +20,10 @@ import { nativeProblemReaders } from './problem-readers.js';
 import { previewReaders } from './preview-readers.js';
 import { problemVi } from './problem.vi.js';
 import type { HistoryItem, ReaderStatus, Tab } from './product-types.js';
+import manifest from '../../../tools/models/manifest.json';
 
 type Page = Tab | 'session' | 'benchmark' | 'demo';
+const handwrittenBytes = manifest.files.filter((file) => file.model === 'h').reduce((bytes, file) => bytes + file.bytes, 0);
 
 export function App({ sessionStore, photoStore, readers: injectedReaders }: { sessionStore?: SessionStore; photoStore?: PhotoStore; readers?: Readers } = {}) {
   const [storage] = useState(() => createIndexedDBStorage());
@@ -36,7 +38,9 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [usage, setUsage] = useState<StorageUsage>();
   const [resumed, setResumed] = useState(false);
-  const [reader, setReader] = useState<ReaderStatus>({ ready: preview || !!injectedReaders, size: 'B' });
+  const [reader, setReader] = useState<ReaderStatus>({ ready: preview || !!injectedReaders, size: sessionVi.readerBytes(handwrittenBytes) });
+  const [problemReady, setProblemReady] = useState(preview || !!injectedReaders);
+  const [problemReaderEnabled, setProblemReaderEnabled] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -47,8 +51,11 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
     if (page === 'settings') store.usage().then((value) => { if (live) setUsage(value); }).catch(() => { if (live) setError(true); });
     store.list().then((items) => { if (live) setHistory(items.map(historyItem)); }).catch(() => { if (live) setError(true); });
     if (Capacitor.isNativePlatform()) mobile.models().then(({ models }) => {
-      const b = models.find((model) => model.model === 'b');
-      if (live && b) setReader({ ready: b.ready, size: sessionVi.readerBytes(b.bytes) });
+      const h = models.find((model) => model.model === 'h');
+      if (live) {
+        setReader({ ready: h?.ready ?? false, size: sessionVi.readerBytes(h?.bytes ?? handwrittenBytes) });
+        setProblemReady(models.find((model) => model.model === 'b')?.ready ?? false);
+      }
     }).catch(() => {});
     return () => { live = false; };
   }, [store, page]);
@@ -66,6 +73,7 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
     activeSession.current = next; setSession(next); setResumed(false); setReturnPage('home'); setPage('session');
   });
   const dispatch = async (event: SessionEvent): Promise<void> => {
+    if (event.type === 'problem_read_request') setProblemReaderEnabled(true);
     if (!activeSession.current || locked.current) throw new Error(sessionVi.storageError);
     locked.current = true; setBusy(true);
     try {
@@ -94,12 +102,14 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
     {page === 'home' && <HomeScreen state={history.length ? 'du-lieu' : 'rong'} reader={reader} history={history} actions={actions} onNavigate={setPage} onOpenHistory={openHistory} onRemove={remove}/>}
     {page === 'history' && <HistoryScreen history={history} onNavigate={setPage} onOpenHistory={openHistory} onRemove={remove}/>}
     {page === 'settings' && <SettingsScreen onNavigate={setPage} onBenchmark={() => setPage('benchmark')} onDemo={() => setPage('demo')} busy={busy}
+      problemReaderEnabled={problemReaderEnabled} onProblemReaderEnabled={setProblemReaderEnabled}
       {...(usage ? { usage } : {})} {...(!preview ? { modelApi: mobile } : {})}
       onClear={async () => {
         await store.clear(); activeSession.current = null; setSession(null); await refresh(); setUsage(await store.usage());
       }}/>}
     {page === 'session' && session && <SessionScreen key={session.id} session={session} resumed={resumed} busy={busy} onEvent={dispatch} onBack={() => setPage(returnPage)}
-      photoStore={photos} readers={readers} readerReady={preview || !!injectedReaders || reader.ready} preview={preview} onSettings={() => setPage('settings')}/>}
+      photoStore={photos} readers={readers} readerReady={preview || !!injectedReaders || (session.stage.startsWith('problem_') ? problemReady : reader.ready)} preview={preview}
+      onSettings={() => { if (session.stage.startsWith('problem_')) setProblemReaderEnabled(true); setPage('settings'); }}/>}
     {page === 'benchmark' && <div><Topbar title={m.benchmark} onBack={() => setPage('settings')}/><BenchmarkScreen/></div>}
     {page === 'demo' && <DemoScreen onBack={() => setPage('settings')}/>}
   </div>;

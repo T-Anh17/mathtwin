@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { missingVietnameseChars } from '@mathtwin/reader-ocr-shared';
+import { missingVietnameseChars, parseHandwrittenVocabulary } from '@mathtwin/reader-ocr-shared';
 import type { OrtSession, OrtTensor } from '@mathtwin/reader-ocr-shared';
 import { readOcr } from '../src/ocr-runtime.js';
 import { runOcrWorker } from '../src/ocr.js';
@@ -10,7 +10,7 @@ const vocab = missingVietnameseChars('').join('') + ' ';
 const config = { vocab, image_height: 32, image_min_width: 32, image_max_width: 512, max_seq_length: 8, sos: 1, eos: 2, offset: 4 };
 const request: OcrRequest = { image: { width: 100, height: 100, pixels: new Uint8ClampedArray(40_000).fill(255) },
   models: { detector: '/local/det', encoder: '/local/enc', decoder: '/local/dec', config, verifyMs: 10 }, passes: 2, threads: 4 };
-function fakeOrt(options: { missing?: boolean; failCreate?: number; fallback?: boolean } = {}) {
+function fakeOrt(options: { missing?: boolean; failCreate?: number; fallback?: boolean; handwritten?: boolean; abort?: AbortController } = {}) {
   const tensors: OrtTensor[] = [];
   const tensor = (type: string, data: Float32Array | BigInt64Array, dims: readonly number[]): OrtTensor => {
     const value = { type, data, dims, dispose: vi.fn() }; tensors.push(value); return value;
@@ -24,8 +24,15 @@ function fakeOrt(options: { missing?: boolean; failCreate?: number; fallback?: b
       for (let y = 20; y < 28; y++) for (let x = 10; x < 70; x++) map[y * 100 + x] = 0.9;
       return { map: tensor('float32', map, [1, 1, 100, 100]) };
     }),
-    session(['image'], ['hidden', 'encoder_outputs'], async () => { step = 0; return { hidden: state(), encoder_outputs: state() }; }),
-    session(['tgt', 'hidden', 'encoder_outputs'], ['log_probs', 'hidden_out'], async () => {
+    session(['image'], options.handwritten ? ['memory'] : ['hidden', 'encoder_outputs'], async () => {
+      step = 0; return options.handwritten ? { memory: state() } : { hidden: state(), encoder_outputs: state() };
+    }),
+    session(options.handwritten ? ['tokens', 'memory'] : ['tgt', 'hidden', 'encoder_outputs'], options.handwritten ? ['logits'] : ['log_probs', 'hidden_out'], async () => {
+      if (options.handwritten) {
+        options.abort?.abort();
+        const logits = new Float32Array(5).fill(-10); logits[[3, 4, 3, 2][step++] ?? 2] = 10;
+        return options.missing ? {} : { logits: tensor('float32', logits, [1, 5]) };
+      }
       const logp = new Float32Array(Array.from(vocab).length + 4).fill(-Infinity);
       if (step === 0) {
         logp[Array.from(vocab).indexOf('ố') + 4] = Math.log(0.6);
@@ -62,6 +69,25 @@ it.each([false, true])('uses shared inference with WASM/SIMD and records actual 
   expect(output.linePasses).toHaveLength(2);
   for (const s of fake.sessions) expect(s.release).toHaveBeenCalledOnce();
   for (const t of fake.tensors) expect(t.dispose).toHaveBeenCalledOnce();
+});
+
+const hRequest: OcrRequest = { ...request, model: 'h', passes: 1, models: { ...request.models, config: null, vocabulary: '<pad>\r\n<sos>\r\n<eos>\r\nA\r\n \r\n' } };
+it('preserves a vocabulary space and CRLF, then runs H through shared WASM inference', async () => {
+  expect(parseHandwrittenVocabulary(hRequest.models.vocabulary!)).toEqual(['<pad>', '<sos>', '<eos>', 'A', ' ']);
+  const fake = fakeOrt({ handwritten: true });
+  const result = await readOcr(hRequest, fake.runtime, assets, false);
+  expect(result.linePasses[0]?.lines[0]).toMatchObject({ text: 'A A' });
+  expect(result.linePasses[0]?.lines[0]?.region).toBeUndefined();
+  expect(result.linePasses[0]?.usage.engine).toBe('offline:vietocr-hw-onnx');
+  for (const session of fake.sessions) expect(session.release).toHaveBeenCalledOnce();
+  for (const tensor of fake.tensors) expect(tensor.dispose).toHaveBeenCalledOnce();
+});
+it.each(['abort', 'invalid-output'] as const)('H %s during decoding releases every initialized session', async (mode) => {
+  const abort = new AbortController();
+  const fake = fakeOrt({ handwritten: true, ...(mode === 'abort' ? { abort } : { missing: true }) });
+  await expect(readOcr(hRequest, fake.runtime, assets, false, abort.signal)).rejects.toMatchObject({ code: mode === 'abort' ? 'aborted' : 'invalid_output' });
+  for (const session of fake.sessions) expect(session.release).toHaveBeenCalledOnce();
+  for (const tensor of fake.tensors) expect(tensor.dispose).toHaveBeenCalledOnce();
 });
 it('records ORT thread fallback rather than requested threads', async () => {
   const fake = fakeOrt({ fallback: true });

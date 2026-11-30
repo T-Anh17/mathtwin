@@ -7,6 +7,7 @@ import { decodeImage } from './images.js';
 import { mobile, transport } from './native.js';
 import { workerRunner } from './figure-suggest.js';
 import { defaultWorkLineStripConfig } from '@mathtwin/reader-llamacpp-shared';
+import { runLocalOcr } from './ocr.js';
 
 function encode(image: PreparedImage): string {
   const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
@@ -17,7 +18,7 @@ function encode(image: PreparedImage): string {
 
 /** Reuses B's guarded local transport, readProblem/shared parser, cancellation and server lifecycle. */
 export function nativeProblemReaders(): Readers {
-  const benchmark = new Benchmark(mobile, transport, decodeImage);
+  const benchmark = new Benchmark(mobile, transport, decodeImage, undefined, runLocalOcr);
   return createProblemReaders(benchmark, mobile, encode, workerRunner);
 }
 
@@ -44,13 +45,14 @@ export function createProblemReaders(benchmark: Pick<Benchmark, 'run'>, lifecycl
       return result;
     } finally { await activity(false); }
   };
-  const text: TextReader = { engine: engineFor('b'), readLines: async (images, signal, options) => {
-    const result = await run(images, 'lines', signal, options);
-    const read = result.linePasses?.[0] ?? { lines: [], usage: result.usage };
-    const image = images[0]!;
-    return { ...read, lines: read.lines.map((line) => ({ ...line, ...(line.box ? {
-      box: line.box.map((n, axis) => n * 1000 / (axis % 2 ? image.height : image.width)) as [number, number, number, number],
-    } : {}) })) };
+  const text: TextReader = { engine: engineFor('h'), wholePage: true, readLines: async (images, signal = new AbortController().signal) => {
+    if (images.length !== 1) throw { code: 'image_invalid' };
+    signal.throwIfAborted();
+    const result = await benchmark.run({ id: 'work', dataUrl: encodeImage(images[0]!), imageSource: 'gallery' },
+      { model: 'h', passes: 1, mode: 'lines', threads: 4, minRamGb: 1, allowLowRam: false, backgroundIdleMinutes: 5 }, signal);
+    if (result.errorCode) throw { code: result.errorCode };
+    if (!result.linePasses?.[0]) throw { code: 'read_failed' };
+    return result.linePasses[0];
   } };
   return { text, problem: async (images, signal) => {
     const result = await run(images, 'graph', signal);
@@ -64,7 +66,7 @@ export function createProblemReaders(benchmark: Pick<Benchmark, 'run'>, lifecycl
     const variant = result.memory?.cpuVariant;
     if (variant) result.outcome.usage.engine += `:${variant}`;
     return result.outcome;
-  }, activity, figure: async (image, signal) => {
+  }, activity, workActivity: (running) => lifecycle.setBenchmarkState({ running, backgroundIdleMinutes: 5 }), figure: async (image, signal) => {
     signal.throwIfAborted(); await activity(true);
     try { return await figure(image, signal); } finally { await activity(false); }
   } };

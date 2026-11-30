@@ -18,8 +18,7 @@ async function verified(path: string, file: ModelFile): Promise<boolean> {
 /** Only the CLI's confirmed branch calls this function. Interrupted .part files are resumable. */
 export async function downloadFile(file: ModelFile, root: string, fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<void> {
   signal?.throwIfAborted();
-  // Handwriting weights share C's detector but intentionally live in the
-  // dedicated c-hw directory used by the local Node adapter.
+  // H includes its own detector and lives in the Node adapter's c-hw directory.
   const directory = join(root, file.model === 'h' ? 'c-hw' : file.model);
   const target = join(directory, file.filename);
   const partial = `${target}.part`;

@@ -147,14 +147,15 @@ describe('4.6 settings, storage and measured session', () => {
     expect(await storage.sessions.list()).toEqual([]); expect(data.photos.size).toBe(0); expect(revoke).toHaveBeenCalledWith(url);
     await expect(storage.photos.url(ref.id)).rejects.toThrow(); await storage.close(); revoke.mockRestore();
   });
-  it('settings exposes only the primary B manifest, storage and demo', () => {
-    const html = renderToStaticMarkup(createElement(SettingsScreen, { onNavigate: noop, onBenchmark: noop,
-      usage: { sessions: 2, historyBytes: 500, photoBytes: 2000 } }));
-    for (const file of manifest.files.filter((f) => f.model === 'b')) expect(html).toContain(file.sha256);
-    for (const file of manifest.files.filter((f) => f.model === 'a')) expect(html).not.toContain(file.sha256);
-    expect(html).toContain(m.clear); expect(html).toContain(m.demo); expect(html).toContain(m.unknownCpu);
-    expect(html).not.toContain('VietOCR'); expect(html).not.toContain('internal-');
-    for (const file of manifest.files.filter((f) => f.model === 'c')) expect(html).not.toContain(file.sha256);
+  it('settings exposes H by default and B only when problem reading is enabled', () => {
+    const props = { onNavigate: noop, onBenchmark: noop, usage: { sessions: 2, historyBytes: 500, photoBytes: 2000 } };
+    const html = renderToStaticMarkup(createElement(SettingsScreen, props));
+    for (const file of manifest.files.filter((f) => f.model === 'h')) expect(html).toContain(file.sha256);
+    for (const file of manifest.files.filter((f) => f.model === 'a' || f.model === 'b')) expect(html).not.toContain(file.sha256);
+    for (const file of manifest.files.filter((f) => f.model === 'c' && f.filename !== 'det.onnx')) expect(html).not.toContain(file.sha256);
+    expect(html).toContain(m.clear); expect(html).toContain(m.demo); expect(html).toContain(m.h); expect(html).toContain(m.importModel);
+    const enabled = renderToStaticMarkup(createElement(SettingsScreen, { ...props, problemReaderEnabled: true }));
+    for (const file of manifest.files.filter((f) => f.model === 'b')) expect(enabled).toContain(file.sha256);
     const demo = renderToStaticMarkup(createElement(DemoScreen, { onBack: noop })); expect(demo).toContain(m.demoNote);
   });
   it('records solve and grade separately, retains reading timings, and invalidates on retake', () => {

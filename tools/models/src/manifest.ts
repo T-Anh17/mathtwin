@@ -43,10 +43,10 @@ export async function loadManifest(): Promise<ModelFile[]> {
       || typeof e.repository !== 'string' || typeof e.revision !== 'string'
       || typeof e.license !== 'string' || typeof e.licenseUrl !== 'string'
       || typeof e.url !== 'string' || !e.url.startsWith('https://')) throw new Error('Invalid model file.');
-    if (e.model === 'c' && (e.repository !== 'duchoa1297/vietocr-onnx' || e.revision !== 'ocr-v1'
+    if ((e.model === 'c' || e.model === 'h' && e.filename === 'det.onnx') && (e.repository !== 'duchoa1297/vietocr-onnx' || e.revision !== 'ocr-v1'
       || !['weights-unverified', 'declared-apache-2.0'].includes(String(e.licenseStatus))
       || typeof e.note !== 'string' || !e.note)) throw new Error('Invalid OCR provenance.');
-    if (e.model === 'h' && (e.repository !== 'vudang449/vietocr-vietnamese-handwriting' || e.revision !== 'f1973b930f907c378f6e3152ce9d8658724b228a'
+    if (e.model === 'h' && e.filename !== 'det.onnx' && (e.repository !== 'vudang449/vietocr-vietnamese-handwriting' || e.revision !== 'f1973b930f907c378f6e3152ce9d8658724b228a'
       || typeof e.note !== 'string' || !e.note.includes('CC BY-NC-ND 4.0'))) throw new Error('Invalid handwriting OCR provenance.');
     files.push(e as unknown as ModelFile);
   }

@@ -5,7 +5,7 @@ import { checkAbort, OcrError } from './errors.js';
 import { detectBoxes } from './detection.js';
 import { cropBox, detectorSize, imageTensor, lineSize, normalizedBox, validateImage } from './image.js';
 import { dispose, output, recognizeLine } from './recognition.js';
-export { HandwrittenLineReader } from './handwritten.js';
+export { HandwrittenLineReader, parseHandwrittenVocabulary } from './handwritten.js';
 
 export type * from './types.js';
 export { parseVietOcrConfig, missingVietnameseChars, unsupportedSymbols } from './config.js';

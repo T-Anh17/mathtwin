@@ -17,7 +17,7 @@ import { deviationReason } from './mvp-report.js';
 import { alignWorkLines, joinedText, readingText } from './work-alignment.js';
 
 const root = resolve(process.cwd()), args = process.argv.slice(2);
-let source: PairSource | undefined, directory: string | undefined, date = new Date().toISOString().slice(0, 10), rescore = false, baseline: string | undefined, problemRead: 'none' | 'b' = 'none', engine: 'b' | 'h' = 'b';
+let source: PairSource | undefined, directory: string | undefined, date = new Date().toISOString().slice(0, 10), rescore = false, baseline: string | undefined, problemRead: 'none' | 'b' = 'none', engine: 'b' | 'h' = 'b', tag = '';
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--rescore' && !rescore) { rescore = true; continue; }
   const flag = args[i], value = args[++i];
@@ -27,6 +27,7 @@ for (let i = 0; i < args.length; i++) {
   else if (flag === '--baseline' && value) baseline = value;
   else if (flag === '--problem-read' && (value === 'none' || value === 'b')) problemRead = value;
   else if (flag === '--engine' && (value === 'b' || value === 'h')) engine = value;
+  else if (flag === '--tag' && /^[a-z0-9-]+$/u.test(value ?? '')) tag = `-${value}`;
   else throw new Error('Dùng eval:mvp -- --source real|generated --dir <thư mục> [--engine b|h] [--date YYYY-MM-DD] [--baseline <report.json>] [--rescore] [--problem-read none|b].');
 }
 if (!source || !directory) throw new Error('Dùng eval:mvp -- --source real|generated --dir <thư mục> [--engine b|h] [--date YYYY-MM-DD] [--baseline <report.json>] [--rescore] [--problem-read none|b].');
@@ -40,7 +41,7 @@ const identities = engine === 'b' ? await Promise.all([serverPath, join(modelsDi
 const fingerprint = createHash('sha256').update(JSON.stringify({ config, identities })).update(await readFile(new URL(import.meta.url)))
   .update(await readFile(join(root, 'packages/reader-llamacpp-shared/src/line-strips.ts')))
   .update(engine === 'h' ? (await Promise.all(['handwritten.ts', 'detection.ts', 'image.ts'].map((file) => readFile(join(root, 'packages/reader-ocr-shared/src', file), 'utf8')))).join('') : '').update(await readFile(join(root, 'apps/mobile/src/flow/work-reading.ts'))).digest('hex');
-const suffix = `${problemRead === 'none' ? '-none' : ''}${engine === 'h' ? '-h' : ''}`;
+const suffix = `${problemRead === 'none' ? '-none' : ''}${engine === 'h' ? '-h' : ''}${tag}`;
 const baselineCache = join(root, 'reports/.debug', `mvp-${source}-${date}`), cache = join(root, 'reports/.debug', `mvp-${source}-${date}${suffix}`);
 const output = join(root, 'reports', `mvp-${source}-${date}${suffix}`);
 await mkdir(cache, { recursive: true });
@@ -110,19 +111,25 @@ const persist = async () => {
   const summaryRows = await publicRows(), before = await baselineFailures();
   const cer = summaryRows.reduce((total, row) => ({ errors: total.errors + row.cerErrors, reference: total.reference + row.cerReference }), { errors: 0, reference: 0 });
   const workPageCount = summaryRows.reduce((sum, row) => sum + row.workPages, 0);
+  const regionOperations = rows.reduce((sum, row) => sum + row.regionQuestions, 0);
+  const workQuestions = rows.reduce((sum, row) => sum + row.workQuestions, 0);
+  const reviews = rows.reduce((sum, row) => sum + row.reviews, 0);
+  const reviewEdits = rows.reduce((sum, row) => sum + row.reviewEdits, 0);
   const averageWorkSeconds = workPageCount ? summaryRows.reduce((sum, row) => sum + row.workReadMs, 0) / workPageCount / 1000 : 0;
   const stripTokens = summaryRows.flatMap((row) => row.predictedTokens).sort((a, b) => a - b);
   const percentile = (p: number): number => stripTokens.length ? stripTokens[Math.min(stripTokens.length - 1, Math.ceil(stripTokens.length * p) - 1)]! : 0;
   const retriedBands = summaryRows.reduce((sum, row) => sum + row.retriedBands, 0);
   const report = { date, source, problemRead, engine, config, identities, fingerprint, machine, planned: pairs.length, completed, readingFailures: failures.length,
-    ...(before === undefined ? {} : { baselineReadingFailures: before }), verdictCorrect, manualCrops, cer, digitLinesWrong: summaryRows.reduce((sum, row) => sum + row.digitLinesWrong, 0), rows: summaryRows,
+    ...(before === undefined ? {} : { baselineReadingFailures: before }), verdictCorrect, manualCrops, regionOperations,
+    regionOperationsPerPage: workPageCount ? regionOperations / workPageCount : 0, workQuestions,
+    workQuestionsPerPage: workPageCount ? workQuestions / workPageCount : 0, reviews, reviewEdits, cer, digitLinesWrong: summaryRows.reduce((sum, row) => sum + row.digitLinesWrong, 0), rows: summaryRows,
     retriedBands, stripTokens: { count: stripTokens.length, p50: percentile(.5), p90: percentile(.9) }, failures: failures.map((failure) => ({ id: failure.id, error: failure.error })) };
   await atomic(output + '.json', report);
   const attempted = completed + failures.length;
-  await writeFile(output + '.md', `# Đo MVP cặp ${source} — ${date}\n\nChế độ đọc đề: **${problemRead}**. Đã hoàn tất ${completed}/${pairs.length} cặp; đã thử ${attempted}/${pairs.length}. Lỗi đọc lượt này: ${failures.length}/${attempted || 0}${before === undefined ? '' : `; mốc trước: ${before}/${pairs.length}`}. Không so trước/sau khi lượt mới chưa hoàn tất. Kết luận trùng nhãn nháp: ${verdictCorrect}/${pairs.length}.\n\nCER bài làm (chỉ vùng lời giải, căn dòng DP, không tính dòng thừa): ${(cer.reference ? cer.errors / cer.reference * 100 : 0).toFixed(2)}% (${cer.errors}/${cer.reference}); dòng mang số đọc sai số: ${report.digitLinesWrong}. Thời gian đọc bài trung bình: ${averageWorkSeconds.toFixed(1)} s/trang.\n\nBài đúng bị chấm oan thành SAI: ${rows.filter((row) => row.expected.verdict === 'DUNG' && row.finalVerdict === 'SAI').length}. CẦN XÁC NHẬN: ${rows.filter((row) => row.finalVerdict === 'CAN_XAC_NHAN').length}; KHÔNG ĐỦ CĂN CỨ: ${rows.filter((row) => row.finalVerdict === 'KHONG_DU_CAN_CU').length}.\n\nKhoanh vùng tay cần vì nhãn không có box: ${manualCrops} trang. Cấu hình đọc bài: ${config.workLineStrips.bands} dải ngang, chồng ${(config.workLineStrips.overlap * 100).toFixed(0)}%, cạnh dải ${config.workLineStrips.maxLongEdge}px. Nhãn ảnh thật là nhãn nháp, chưa giáo viên soát. Báo cáo không chứa chữ OCR/bài làm.\n\n| Cặp | Nhãn nháp | Kết quả | Trang bài | Đọc bài (s) | CER lời giải | Dòng số sai |\n| --- | --- | --- | ---: | ---: | ---: | ---: |\n${summaryRows.map((row) => `| ${row.id} | ${row.expected} | ${row.finalVerdict} | ${row.workPages} | ${(row.workReadMs / 1000).toFixed(1)} | ${row.cerReference ? (row.cerErrors / row.cerReference * 100).toFixed(2) + '%' : '—'} | ${row.digitLinesWrong} |`).join('\n')}\n${failures.length ? `\nLỗi: ${failures.map((failure) => `${failure.id}: ${failure.error}`).join('; ')}` : ''}\n`);
-  const markdown = (await readFile(output + '.md', 'utf8')).replace('\n\nBài đúng bị chấm oan', `\n\nDải phải chia lại: ${retriedBands}; token sinh mỗi dải: p50 ${report.stripTokens.p50}, p90 ${report.stripTokens.p90} (${report.stripTokens.count} dải có đo). Context ${config.workReader.contextSize}, tối đa ${config.workReader.maxTokens} token/dải, chờ ${config.workReader.readTimeout / 1000} s/dải.\n\nBài đúng bị chấm oan`);
+  await writeFile(output + '.md', `# Đo MVP cặp ${source} — ${date}\n\nChế độ đọc đề: **${problemRead}**. Đã hoàn tất ${completed}/${pairs.length} cặp; đã thử ${attempted}/${pairs.length}. Lỗi đọc lượt này: ${failures.length}/${attempted || 0}${before === undefined ? '' : `; mốc trước: ${before}/${pairs.length}`}. Không so trước/sau khi lượt mới chưa hoàn tất. Kết luận trùng nhãn nháp: ${verdictCorrect}/${pairs.length}.\n\nCER bài làm (chỉ vùng lời giải, căn dòng DP, không tính dòng thừa): ${(cer.reference ? cer.errors / cer.reference * 100 : 0).toFixed(2)}% (${cer.errors}/${cer.reference}); dòng mang số đọc sai số: ${report.digitLinesWrong}. Thời gian đọc bài trung bình: ${averageWorkSeconds.toFixed(1)} s/trang.\n\nBài đúng bị chấm oan thành SAI: ${rows.filter((row) => row.expected.verdict === 'DUNG' && row.finalVerdict === 'SAI').length}. CẦN XÁC NHẬN: ${rows.filter((row) => row.finalVerdict === 'CAN_XAC_NHAN').length}; KHÔNG ĐỦ CĂN CỨ: ${rows.filter((row) => row.finalVerdict === 'KHONG_DU_CAN_CU').length}.\n\nKhoanh vùng tay cần vì nhãn không có box: ${manualCrops} trang. ${engine === 'h' ? 'H đọc nguyên trang bằng bộ dò dòng ONNX và VietOCR chữ viết tay; không cắt dải ngang.' : `Cấu hình đọc bài: ${config.workLineStrips.bands} dải ngang, chồng ${(config.workLineStrips.overlap * 100).toFixed(0)}%, cạnh dải ${config.workLineStrips.maxLongEdge}px.`} Nhãn ảnh thật là nhãn nháp, chưa giáo viên soát. Báo cáo không chứa chữ OCR/bài làm.\n\n| Cặp | Nhãn nháp | Kết quả | Trang bài | Đọc bài (s) | CER lời giải | Dòng số sai |\n| --- | --- | --- | ---: | ---: | ---: | ---: |\n${summaryRows.map((row) => `| ${row.id} | ${row.expected} | ${row.finalVerdict} | ${row.workPages} | ${(row.workReadMs / 1000).toFixed(1)} | ${row.cerReference ? (row.cerErrors / row.cerReference * 100).toFixed(2) + '%' : '—'} | ${row.digitLinesWrong} |`).join('\n')}\n${failures.length ? `\nLỗi: ${failures.map((failure) => `${failure.id}: ${failure.error}`).join('; ')}` : ''}\n`);
+  const markdown = engine === 'h' ? await readFile(output + '.md', 'utf8') : (await readFile(output + '.md', 'utf8')).replace('\n\nBài đúng bị chấm oan', `\n\nDải phải chia lại: ${retriedBands}; token sinh mỗi dải: p50 ${report.stripTokens.p50}, p90 ${report.stripTokens.p90} (${report.stripTokens.count} dải có đo). Context ${config.workReader.contextSize}, tối đa ${config.workReader.maxTokens} token/dải, chờ ${config.workReader.readTimeout / 1000} s/dải.\n\nBài đúng bị chấm oan`);
   const reasons = new Map(rows.map((row) => [row.id, row.deviation ? deviationReason(row.deviation)[0] : '—']));
-  const withReasons = markdown
+  const withReasons = markdown.replace('Khoanh vùng tay cần', `Thao tác xác nhận/khoanh vùng: ${regionOperations}/${workPageCount} trang (${report.regionOperationsPerPage.toFixed(2)} thao tác/trang), mô phỏng bằng nhãn chuẩn.\n\nHỏi lại từng dòng (tách khỏi thao tác vùng trang): ${workQuestions} câu (${report.workQuestionsPerPage.toFixed(2)} câu/trang); ${reviews} lượt soát, ${reviewEdits} sửa đổi khi soát.\n\nKhoanh vùng tay cần`)
     .replace(' | Trang bài |', ' | Nguyên nhân | Trang bài |')
     .replace('| --- | --- | --- | ---:', '| --- | --- | --- | --- | ---:')
     .replace(/^(\| ((?:pair|real|generated|gen)-\d+) \| [^|]+ \| [^|]+ \|)/gmu, (_line, prefix: string, id: string) => `${prefix} ${reasons.get(id) ?? '—'} |`);

@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HandwrittenLineReader, VietOcrReader, missingVietnameseChars, parseVietOcrConfig } from '@mathtwin/reader-ocr-shared';
+import { HandwrittenLineReader, parseHandwrittenVocabulary, VietOcrReader, missingVietnameseChars, parseVietOcrConfig } from '@mathtwin/reader-ocr-shared';
 import type { LineMergeOptions, OrtLike } from '@mathtwin/reader-ocr-shared';
 import type { Tensor } from 'onnxruntime-common';
 export { parseVietOcrConfig, unsupportedSymbols } from '@mathtwin/reader-ocr-shared';
@@ -50,9 +50,9 @@ export async function createNodeHandwrittenReader(options: { modelRoot?: string;
   const root = options.modelRoot ?? fileURLToPath(new URL('../../../.models/c-hw/', import.meta.url));
   const manifest: unknown = JSON.parse(await readFile(new URL('../../../tools/models/manifest.json', import.meta.url), 'utf8'));
   if (typeof manifest !== 'object' || manifest === null || !('files' in manifest) || !Array.isArray(manifest.files)) throw new Error('Invalid model manifest.');
-  const detectorRoot = options.detectorRoot ?? fileURLToPath(new URL('../../../.models/c/', import.meta.url));
+  const detectorRoot = options.detectorRoot ?? root;
   const expected: { model: string; filename: string; directory: string }[] = [
-    { model: 'c', filename: 'det.onnx', directory: detectorRoot },
+    { model: 'h', filename: 'det.onnx', directory: detectorRoot },
     { model: 'h', filename: 'encoder_fp16.onnx', directory: root },
     { model: 'h', filename: 'decoder_fp16.onnx', directory: root },
     { model: 'h', filename: 'vocab.txt', directory: root },
@@ -68,8 +68,7 @@ export async function createNodeHandwrittenReader(options: { modelRoot?: string;
     if (hash.digest('hex') !== entry.sha256) throw new Error(`Handwriting OCR SHA-256 mismatch: ${filename}`);
   }
   const bytes = await readFile(join(root, 'vocab.txt'), 'utf8');
-  const vocabulary = bytes.replace(/\r/g, '').split('\n');
-  if (vocabulary.at(-1) === '' && vocabulary.length > 1) vocabulary.pop();
+  const vocabulary = parseHandwrittenVocabulary(bytes);
   let ort = options.ort;
   if (!ort) {
     const runtime = await import('onnxruntime-node');

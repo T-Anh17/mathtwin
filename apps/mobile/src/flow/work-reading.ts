@@ -44,7 +44,7 @@ export async function readWorkRegion(image: PreparedImage, reading: WorkPageRead
   for (let y = 0; y < height; y++) pixels.set(image.pixels.subarray(((top + y) * image.width + left) * 4, ((top + y) * image.width + right) * 4), y * width * 4);
   const started = performance.now();
   const read = await readingTask((signal) => readWork([{ pixels, width, height }], { reader: withLineStrips(reader, stripConfig), vocab, signal, continuation: reading.page > 0 }), signal, stripReadTimeout(stripConfig));
-  const cropLines = read.lines.map(({ box, ...l }): WorkLine => ({ ...l, page: reading.page, ...(box && validWorkLineBox(box) ? {
+  const cropLines = read.lines.map(({ box, ...l }): WorkLine => ({ ...l, ...('truncated' in l && l.truncated === true ? { missing: true, conf: 0 } : {}), page: reading.page, ...(box && validWorkLineBox(box) ? {
     box: [(left + box[0] * width / 1000) / image.width * 1000, (top + box[1] * height / 1000) / image.height * 1000,
       (left + box[2] * width / 1000) / image.width * 1000, (top + box[3] * height / 1000) / image.height * 1000],
   } : {}) }));
@@ -92,7 +92,7 @@ export async function readWorkPages(options: {
       await options.checkpoint({ ...saved, page, raw: saved?.raw ?? [], lines: saved?.lines ?? [], ms: now() - started, needsRegion: true, inspected: false, failed: true });
       throw error;
     }
-    const raw = result.lines.map((l) => ({ ...l, page }));
+    const raw = result.lines.map((l) => ({ ...l, ...('truncated' in l && l.truncated === true ? { missing: true, conf: 0 } : {}), page }));
     // Save OCR even if optional geometry or missing-line inspection fails afterwards.
     const reading: WorkPageRead = { page, raw, lines: raw, ms: now() - started, needsRegion: true,
       ...(result.usage.lineStrips ? { lineStrips: result.usage.lineStrips } : {}) };
@@ -115,11 +115,6 @@ export function combinedWorkLines(pages: WorkPageRead[]): WorkLine[] {
 }
 
 /** Keep potentially misclassified content visible, including lines with no location. */
-export function ignoredWorkLines(lines: WorkLine[], pages: WorkPageRead[]): WorkLine[] {
-  return lines.filter((l) => {
-    if (l.region !== 'question' && l.region !== 'figure') return false;
-    const region = pages.find((p) => p.page === l.page)?.region;
-    return !region || !l.box || l.box[0] <= region[2] + 80 && l.box[2] >= region[0] - 80
-      && l.box[1] <= region[3] + 80 && l.box[3] >= region[1] - 80;
-  });
+export function ignoredWorkLines(lines: WorkLine[], _pages: WorkPageRead[]): WorkLine[] {
+  return lines.filter((line) => line.region === 'question' || line.region === 'figure');
 }

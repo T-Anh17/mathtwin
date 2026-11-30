@@ -1,5 +1,7 @@
 export const settingsVi = {
-  models: 'Bộ đọc trên máy', b: 'B · Qwen3-VL-2B · bộ đọc chính',
+  models: 'Bộ đọc trên máy', b: 'B · Qwen3-VL-2B · đọc ảnh đề', h: 'Đọc chữ viết tay',
+  enableProblemReader: 'Bật bộ đọc ảnh đề', importModel: 'Nhập từ bộ nhớ máy',
+  wasm: 'WASM · xử lý trên máy',
   d: 'D · Nháp hình đồ thị, không cần tải model',
   downloaded: 'Đã tải và kiểm tra SHA-256', missing: 'Chưa tải đủ hoặc chưa được kiểm tra',
   download: 'Tải', remove: 'Xóa model', cancel: 'Hủy tải', sha: 'SHA-256 dự kiến',
@@ -18,6 +20,8 @@ export const settingsVi = {
   cancelled: 'Đã hủy đọc. Phần đã đọc vẫn được lưu. Em có thể thử lại hoặc nhập tay.',
   retry: 'Thử lại', manual: 'Nhập tay',
   failures: {
+    modelMissing: 'Chưa có đủ tệp bộ đọc. Mở Cài đặt để tải hoặc nhập từ bộ nhớ máy.',
+    modelCorrupt: 'Tệp bộ đọc bị hỏng hoặc không khớp SHA-256. Mở Cài đặt để tải lại.',
     memory: 'Máy không đủ bộ nhớ để đọc ảnh. Hãy đóng ứng dụng khác rồi thử lại hoặc nhập tay.',
     server: 'Không khởi động hoặc kết nối được bộ đọc trên máy. Em có thể thử lại hoặc nhập tay.',
     timeout: 'Đọc ảnh quá thời gian chờ. Em có thể thử lại hoặc nhập tay.',

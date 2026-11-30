@@ -27,7 +27,10 @@ const target = (root: string) => join(root, 'a', file.filename);
 
 it('pins approved A/B/C/H artifacts and llama.cpp source tag + commit, without a Windows binary', async () => {
   const files = await loadManifest();
-  expect(files).toHaveLength(11);
+  expect(files).toHaveLength(12);
+  const h = files.filter((entry) => entry.model === 'h');
+  expect(h.map((entry) => entry.filename).sort()).toEqual(['decoder_fp16.onnx', 'det.onnx', 'encoder_fp16.onnx', 'vocab.txt']);
+  expect(h.find((entry) => entry.filename === 'det.onnx')?.sha256).toBe(files.find((entry) => entry.model === 'c' && entry.filename === 'det.onnx')?.sha256);
   expect(files.filter((f) => f.model === 'a').reduce((n, f) => n + f.bytes, 0)).toBe(1_817_539_488);
   expect(files.filter((f) => f.model === 'b').reduce((n, f) => n + f.bytes, 0)).toBe(1_926_804_800);
   expect(await loadLlamaCppSource()).toMatchObject({ revision: 'b12388', commit: '1c2adc75f619d05efc5d49ce08eaaa96272ebfa2', license: 'MIT' });

@@ -7,7 +7,7 @@ export const sessionVi = {
   review: 'Kiểm tra các dòng máy đọc trước khi xác nhận bài đúng.',
   retakeProblem: 'Làm lại đề', retakeWork: 'Làm lại bài làm',
   photos: (count: number) => `${count} ảnh đã lưu`,
-  readerBytes: (bytes: number) => `B · ${(bytes / 1_000_000_000).toFixed(1)} GB`,
+  readerBytes: (bytes: number) => `Đọc chữ viết tay · ${(bytes / 1_000_000).toFixed(1)} MB`,
   stages: {
     problem_capture: 'Chờ nhập đề', problem_reading: 'Đang đọc đề', problem_confirm: 'Chờ xác nhận đề',
     solution: 'Đã có lời giải', work_capture: 'Chờ nhập bài làm', work_reading: 'Đang đọc bài làm',

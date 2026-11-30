@@ -57,7 +57,7 @@
       "licenseStatus": "declared-apache-2.0",
       "licenseUrl": "https://github.com/duchoa1297/vietocr-onnx/blob/ocr-v1/LICENSE",
       "url": "https://github.com/duchoa1297/vietocr-onnx/releases/download/ocr-v1/det.onnx",
-      "note": "Third-party format conversion; one author, 0 stars at verification (2026-11-16). VietOCR library is Apache-2.0; original vgg_seq2seq weights have no separately stated terms in upstream README. Measurement only; verify with author before product use.",
+      "note": "Third-party ONNX conversion of VietOCR and PaddleOCR; see provenance for upstream sources.",
       "provenance": {
         "release": "https://github.com/duchoa1297/vietocr-onnx/releases/tag/ocr-v1",
         "vietocr": "https://github.com/pbcquoc/vietocr",
@@ -77,7 +77,7 @@
       "licenseStatus": "weights-unverified",
       "licenseUrl": "https://github.com/duchoa1297/vietocr-onnx/blob/ocr-v1/LICENSE",
       "url": "https://github.com/duchoa1297/vietocr-onnx/releases/download/ocr-v1/vietocr_encoder.onnx",
-      "note": "Third-party format conversion; one author, 0 stars at verification (2026-11-16). VietOCR library is Apache-2.0; original vgg_seq2seq weights have no separately stated terms in upstream README. Measurement only; verify with author before product use.",
+      "note": "Third-party ONNX conversion of VietOCR and PaddleOCR; see provenance for upstream sources.",
       "provenance": {
         "release": "https://github.com/duchoa1297/vietocr-onnx/releases/tag/ocr-v1",
         "vietocr": "https://github.com/pbcquoc/vietocr",
@@ -97,7 +97,7 @@
       "licenseStatus": "weights-unverified",
       "licenseUrl": "https://github.com/duchoa1297/vietocr-onnx/blob/ocr-v1/LICENSE",
       "url": "https://github.com/duchoa1297/vietocr-onnx/releases/download/ocr-v1/vietocr_decoder.onnx",
-      "note": "Third-party format conversion; one author, 0 stars at verification (2026-11-16). VietOCR library is Apache-2.0; original vgg_seq2seq weights have no separately stated terms in upstream README. Measurement only; verify with author before product use.",
+      "note": "Third-party ONNX conversion of VietOCR and PaddleOCR; see provenance for upstream sources.",
       "provenance": {
         "release": "https://github.com/duchoa1297/vietocr-onnx/releases/tag/ocr-v1",
         "vietocr": "https://github.com/pbcquoc/vietocr",
@@ -117,7 +117,7 @@
       "licenseStatus": "declared-apache-2.0",
       "licenseUrl": "https://github.com/duchoa1297/vietocr-onnx/blob/ocr-v1/LICENSE",
       "url": "https://github.com/duchoa1297/vietocr-onnx/releases/download/ocr-v1/vietocr.json",
-      "note": "Third-party format conversion; one author, 0 stars at verification (2026-11-16). VietOCR library is Apache-2.0; original vgg_seq2seq weights have no separately stated terms in upstream README. Measurement only; verify with author before product use.",
+      "note": "Third-party ONNX conversion of VietOCR and PaddleOCR; see provenance for upstream sources.",
       "provenance": {
         "release": "https://github.com/duchoa1297/vietocr-onnx/releases/tag/ocr-v1",
         "vietocr": "https://github.com/pbcquoc/vietocr",
@@ -135,7 +135,7 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
       "url": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/resolve/f1973b930f907c378f6e3152ce9d8658724b228a/encoder_fp16.onnx",
-      "note": "Weights were trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Measurement only; ask the author before commercial use."
+      "note": "Weights trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Internal educational, non-commercial project."
     },
     {
       "model": "h",
@@ -147,7 +147,7 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
       "url": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/resolve/f1973b930f907c378f6e3152ce9d8658724b228a/decoder_fp16.onnx",
-      "note": "Weights were trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Measurement only; ask the author before commercial use."
+      "note": "Weights trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Internal educational, non-commercial project."
     },
     {
       "model": "h",
@@ -159,7 +159,27 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
       "url": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/resolve/f1973b930f907c378f6e3152ce9d8658724b228a/vocab.txt",
-      "note": "Weights were trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Measurement only; ask the author before commercial use."
+      "note": "Weights trained on 5CD-AI/Viet-Handwriting-OCR-v2 (CC BY-NC-ND 4.0). Internal educational, non-commercial project."
+    },
+    {
+      "model": "h",
+      "repository": "duchoa1297/vietocr-onnx",
+      "revision": "ocr-v1",
+      "commit": "b6733d5c250bf647cc8e13c303bf6622febee0cf",
+      "filename": "det.onnx",
+      "bytes": 9929594,
+      "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+      "license": "Apache-2.0",
+      "licenseStatus": "declared-apache-2.0",
+      "licenseUrl": "https://github.com/duchoa1297/vietocr-onnx/blob/ocr-v1/LICENSE",
+      "url": "https://github.com/duchoa1297/vietocr-onnx/releases/download/ocr-v1/det.onnx",
+      "note": "Third-party ONNX conversion of VietOCR and PaddleOCR; see provenance for upstream sources.",
+      "provenance": {
+        "release": "https://github.com/duchoa1297/vietocr-onnx/releases/tag/ocr-v1",
+        "vietocr": "https://github.com/pbcquoc/vietocr",
+        "paddleocr": "https://github.com/PaddlePaddle/PaddleOCR",
+        "rapidocr": "https://github.com/RapidAI/RapidOCR/tree/v3.9.2"
+      }
     }
   ],
   "llamaCppSource": {

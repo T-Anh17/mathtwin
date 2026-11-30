@@ -8,6 +8,8 @@ export interface Readers {
   figure?: FigureDraftRunner;
   /** Caller holds this lease across decoding, OCR, drafts and durable checkpoints. */
   activity?: (running: boolean) => Promise<void>;
+  /** Screen-awake lease for local handwriting; independent of B's reading lease. */
+  workActivity?: (running: boolean) => Promise<void>;
 }
 export interface ProblemPageRead { page: number; outcome: ReadOutcome; figure?: ReadDraft; ms: number; figureMs: number }
 export interface ReadingProgress { page: number; total: number; phase: 'problem' | 'figure' }

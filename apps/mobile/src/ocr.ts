@@ -1,9 +1,10 @@
 import type { PreparedImage, ReadUsage, TextLine } from '@mathtwin/reader';
 import type { ImageResult, MobilePlugin } from './contracts.js';
+import { Capacitor } from '@capacitor/core';
 
 export interface OcrRequest {
   image: PreparedImage; models: Awaited<ReturnType<MobilePlugin['ocrModels']>>;
-  passes: 1 | 2; threads: number;
+  passes: 1 | 2; threads: number; model?: 'c' | 'h';
 }
 export interface OcrOutput {
   linePasses: { lines: TextLine[]; usage: ReadUsage }[];
@@ -11,6 +12,10 @@ export interface OcrOutput {
 }
 export type OcrResponse = { ok: true; output: OcrOutput } | { ok: false; code: string };
 export type OcrRunner = (request: OcrRequest, signal: AbortSignal) => Promise<OcrOutput>;
+
+export const runLocalOcr: OcrRunner = (request, signal) => runOcrWorker({ ...request,
+  models: { ...request.models, detector: Capacitor.convertFileSrc(request.models.detector),
+    encoder: Capacitor.convertFileSrc(request.models.encoder), decoder: Capacitor.convertFileSrc(request.models.decoder) } }, signal);
 
 /** One worker/page: cancellation frees all ORT sessions and WASM memory immediately. */
 export function runOcrWorker(request: OcrRequest, signal: AbortSignal,

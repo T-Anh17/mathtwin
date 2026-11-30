@@ -9,10 +9,11 @@ import type { Tab } from './product-types.js';
 import type { StorageUsage } from './flow/store.js';
 import './settings.css';
 
-export type ModelControls = Pick<MobilePlugin, 'models' | 'download' | 'cancelDownload' | 'deleteModel'>;
-export function SettingsScreen({ onNavigate, onBenchmark, onDemo, modelApi, usage, onClear, busy = false }: {
+export type ModelControls = Pick<MobilePlugin, 'models' | 'download' | 'cancelDownload' | 'deleteModel'> & Partial<Pick<MobilePlugin, 'importModel'>>;
+export function SettingsScreen({ onNavigate, onBenchmark, onDemo, modelApi, usage, onClear, busy = false, problemReaderEnabled = false, onProblemReaderEnabled }: {
   onNavigate: (tab: Tab) => void; onBenchmark: () => void; onDemo?: () => void;
   modelApi?: ModelControls; usage?: StorageUsage; onClear?: () => Promise<void>; busy?: boolean;
+  problemReaderEnabled?: boolean; onProblemReaderEnabled?: (enabled: boolean) => void;
 }) {
   const [models, setModels] = useState<ModelState[]>([]), [working, setWorking] = useState(false);
   const [downloading, setDownloading] = useState(false), [message, setMessage] = useState('');
@@ -40,17 +41,22 @@ export function SettingsScreen({ onNavigate, onBenchmark, onDemo, modelApi, usag
   const disabled = busy || working;
   return <div className="screen settings-screen"><div className="topbar" style={{ paddingLeft: 16 }}><h1>{productVi.settings}</h1></div><div className="content">
     <h2 className="section-title">{m.models}</h2><p>{m.downloadNote}</p>
-    {(['b'] as const).map((model) => {
+    <label><input type="checkbox" checked={problemReaderEnabled} disabled={disabled || !onProblemReaderEnabled}
+      onChange={(event) => onProblemReaderEnabled?.(event.target.checked)}/>{m.enableProblemReader}</label>
+    {(['h', ...(problemReaderEnabled ? ['b'] as const : [])] as const).map((model) => {
       const files = manifest.files.filter((f) => f.model === model), bytes = files.reduce((n, f) => n + f.bytes, 0);
       const state = models.find((s) => s.model === model);
       const ready = state?.ready ?? false;
       return <section className="card" key={model}><h3>{m[model]}</h3><p>{ready ? m.downloaded : m.missing}</p>
         <p>{m.progress(state?.downloadedBytes ?? 0, bytes)}</p>
         <progress max={bytes} value={state?.downloadedBytes ?? 0} aria-label={m.download}/>
-        <p>{m.cpu}: {state?.cpuVariant ?? m.unknownCpu}</p>
+        <p>{model === 'h' ? m.wasm : `${m.cpu}: ${state?.cpuVariant ?? m.unknownCpu}`}</p>
         <details><summary>{m.sha}</summary>{files.map((file) => <div key={file.filename}><p>{file.filename} · {m.bytes(file.bytes)}</p><code>{file.sha256}</code></div>)}</details>
         <div className="work-buttons"><button className="btn btn-primary" disabled={disabled || ready || !modelApi}
           onClick={() => modelAction(model, false)}>{m.download}</button>
+          <button className="btn btn-outline" disabled={disabled || !modelApi?.importModel} onClick={() => void action(async () => {
+            try { await modelApi?.importModel?.({ model }); } finally { await refresh(); }
+          })}>{m.importModel}</button>
           <button className="btn btn-outline" disabled={disabled || !modelApi || !(state?.downloadedBytes)} onClick={() => modelAction(model, true)}>{m.remove}</button></div>
       </section>;
     })}

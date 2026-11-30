@@ -6,6 +6,14 @@ import { detectorSize, imageTensor, normalizedRotatedBox, rotatedLineTensor, val
 import { dispose, output } from './recognition.js';
 import type { HandwrittenLineOptions, HandwrittenModels, OcrTextLine, OrtLike, OrtSession, OrtTensor, RotatedTextLine } from './types.js';
 
+/** A single space is a token. Only the final empty newline is discarded. */
+export function parseHandwrittenVocabulary(text: string): string[] {
+  const vocabulary = text.replace(/\r/g, '').split('\n');
+  if (vocabulary.at(-1) === '' && vocabulary.length > 1) vocabulary.pop();
+  if (vocabulary.length < 4 || vocabulary.some((token) => token.length === 0)) throw new OcrError('invalid_output');
+  return vocabulary;
+}
+
 const MAX_DECODER_STEPS = 128;
 /** Vocabulary slots 0..2 are <pad>, <sos> and <eos>: never text. */
 const FIRST_TEXT_TOKEN = 3;
@@ -95,7 +103,7 @@ export class HandwrittenLineReader implements TextReader {
           checkAbort(signal); const recognitionStarted = performance.now(), sampled = rotatedLineTensor(image, row), tensor = this.ort.tensor('float32', sampled.data, [1, 3, 32, sampled.width]);
           const line = await recognizeHandwrittenLine(this.ort, encoder, decoder, tensor, this.vocabulary, signal); checkAbort(signal);
           const elapsed = performance.now() - recognitionStarted; recognitionMs += elapsed; lineMs.push(elapsed);
-          if (line.text.trim()) lines.push({ ...line, box: normalizedRotatedBox(row, image) });
+          if (line.text.trim() || line.truncated) lines.push({ ...line, box: normalizedRotatedBox(row, image) });
         }
       }
       return { lines, usage: { engine: this.engine, passes: 1, latencyMs: performance.now() - started, detectionMs, recognitionMs, lineMs, lineCount: lines.length } };

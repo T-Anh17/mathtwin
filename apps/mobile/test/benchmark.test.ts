@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { evaluateWork } from '../../../tools/eval/src/work-eval.js';
+import type { OcrRunner } from '../src/ocr.js';
 
 const device: DeviceInfo = { manufacturer: 'Test', model: 'Phone', android: '16', sdk: 36, cores: 8,
   totalRamBytes: 8e9, availableRamBytes: 5e9, freeStorageBytes: 20e9 };
@@ -49,6 +50,24 @@ function fake() {
   const runner = new Benchmark(plugin, http, decode);
   return { plugin, http, decode, runner, setState: (next: ServerState) => { state = next; } };
 }
+
+it.each(['lines', 'work'] as const)('H benchmark %s uses WASM and exports timing/memory evidence after each image', async (mode) => {
+  const { plugin, http, decode } = fake();
+  const usage = { engine: 'offline:vietocr-hw-onnx', passes: 1, latencyMs: 20, detectionMs: 5, recognitionMs: 15, lineMs: [15], lineCount: 1 };
+  const ocr = mock.fn<OcrRunner>(async () => ({ linePasses: [{ lines: [{ text: 'A', conf: 1, alternatives: [], box: [20, 400, 800, 500] as [number, number, number, number] }], usage }],
+    loadMs: 7, wasm: { numThreads: 1, crossOriginIsolated: false, simd: true as const } }));
+  const runner = new Benchmark(plugin, http, decode, undefined, ocr);
+  const cfg: BenchmarkConfig = { ...config, model: 'h', mode, passes: 1, workSpecs: { 'case-1': sampleWorkSpec } };
+  await runBatch({ images: [{ id: 'case-1', dataUrl: decoded.encoded, imageSource: 'gallery' }] }, cfg, plugin, runner, new AbortController().signal,
+    () => {}, { runId: 'h-run', device });
+  expect(plugin.ocrModels).toHaveBeenCalledWith({ model: 'h' });
+  expect(plugin.start).not.toHaveBeenCalled(); expect(http.post).not.toHaveBeenCalled();
+  expect(ocr.mock.calls[0]?.[0]).toMatchObject({ model: 'h', passes: 1 });
+  const saved = JSON.parse(mock.mocked(plugin.saveProgress).mock.calls[0]![0].json) as { results: Record<string, unknown>[] };
+  expect(saved.results[0]).toMatchObject({ engine: 'offline:vietocr-hw-onnx', usage, memory: { peakMemoryMb: 150 },
+    wasm: { numThreads: 1, crossOriginIsolated: false }, config: { backend: 'WASM' } });
+  expect(plugin.setBenchmarkState).toHaveBeenLastCalledWith({ running: false, backgroundIdleMinutes: 5 });
+});
 const image = { id: 'case-1', dataUrl: decoded.encoded, imageSource: 'gallery' as const };
 const signal = () => new AbortController().signal;
 

@@ -7,7 +7,7 @@ export const workVi = {
   remove: 'Xóa trang', rotate: 'Xoay ảnh 90°', up: 'Đưa trang lên trước', down: 'Đưa trang xuống sau',
   page: (page: number) => `Trang bài làm ${page + 1}`,
   progress: (page: number, total: number) => `Đang đọc trang bài làm ${page + 1}/${total}`,
-  missingReader: 'Bộ đọc B chưa tải. Tải trong Cài đặt hoặc gõ bài làm.',
+  missingReader: 'Bộ đọc chữ viết tay chưa tải. Tải trong Cài đặt hoặc gõ bài làm.',
   cancel: 'Hủy đọc', resume: 'Tiếp tục đọc', failed: 'Phần đã đọc vẫn được lưu. Hãy thử lại hoặc gõ bài làm.',
   region: 'Chưa xác định được vùng bài làm. Kéo trên ảnh để khoanh phần lời giải, gồm cả các dòng máy có thể bỏ sót.',
   regionLabel: 'Khoanh vùng bài làm trên ảnh', applyRegion: 'Dùng vùng bài làm này',

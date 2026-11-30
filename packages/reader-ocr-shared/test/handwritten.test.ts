@@ -81,7 +81,7 @@ it('drops empty decoder output and marks reserved or invalid tokens uncertain wi
   const empty = await HandwrittenLineReader.create(runtime({ eosFirst: true }), { detector: 'd', encoder: 'e', decoder: 'x' }, vocab);
   expect((await empty.readLines([image])).lines).toEqual([]); await empty.close();
   const reserved = await HandwrittenLineReader.create(runtime({ invalidToken: true }), { detector: 'd', encoder: 'e', decoder: 'x' }, vocab);
-  expect((await reserved.readLines([image])).lines).toEqual([]); await reserved.close();
+  expect((await reserved.readLines([image])).lines).toEqual([expect.objectContaining({ text: '', conf: 0, truncated: true, truncationReason: 'invalid_output' })]); await reserved.close();
   for (const options of [{ noEos: true }]) {
     const reader = await HandwrittenLineReader.create(runtime(options), { detector: 'd', encoder: 'e', decoder: 'x' }, vocab);
     const line = (await reader.readLines([image])).lines[0]!;

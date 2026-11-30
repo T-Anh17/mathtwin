@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && npm run typecheck --workspace @mathtwin/mobile",
     "test": "npm run typecheck && vitest run",
     "eval:mvp": "npm run build && npm run build:mvp --workspace @mathtwin/eval && node tools/eval/dist/mvp/tools/eval/src/mvp-router.js",
+    "eval:h-web": "npm run build && npm run build:mvp --workspace @mathtwin/eval && node tools/eval/dist/mvp/tools/eval/src/mvp-h-web-cli.js",
     "eval:generated-pairs": "npm run build && node tools/eval/dist/generated-pairs.js",
     "eval:read": "npm run build && node tools/eval/dist/cli.js",
     "eval:generate": "npm run build && node tools/eval/dist/generate-cli.js",
