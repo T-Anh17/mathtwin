@@ -15,7 +15,9 @@ const familiarVietnameseWords = [
 ] as const;
 
 const words = (text: string): string[] => text.normalize('NFC').match(/\p{L}+/gu) ?? [];
-const normalized = (text: string): string => text.normalize('NFD').toLocaleLowerCase('vi-VN');
+// Vietnamese uses Unicode's default case mapping. Avoid constructing a locale
+// service for every OCR word (including every alternative during reparsing).
+const normalized = (text: string): string => text.normalize('NFD').toLowerCase();
 const withoutDiacritics = (text: string): string => normalized(text).replace(/[\u0300-\u036f]/gu, '').replaceAll('đ', 'd');
 const hasVietnameseDiacritic = (text: string): boolean => /đ|[\u0300-\u036f]/u.test(normalized(text));
 

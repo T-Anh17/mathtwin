@@ -10,7 +10,7 @@ import { clauseEvidence, readingConfidence, stepConfidence } from './confidence.
 import { strikeUncertain } from '../strikes.js';
 import { parseNarrative } from './narrative.js';
 import type { NumberedRoutes } from './narrative.js';
-import { initialUnderstanding, recordUnderstanding, understandingClaims, tspTable, tourConclusion, inlineConversion } from './understanding.js';
+import { copyUnderstanding, initialUnderstanding, recordUnderstanding, understandingClaims, tspTable, tourConclusion, inlineConversion } from './understanding.js';
 
 interface ItemPrefix { text: string; statementId?: string; ambiguous: boolean }
 /** Join a wrapped proposition only at a syntactic continuation point. */
@@ -103,6 +103,7 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
     if (vocab.questionText.some((q) => sameQuestion(line.text, q))) return 'question';
     // A copied true/false prompt is not an answer. Bare a) Đ / a) S is handled below.
     if (vocab.questionFormat === 'dung_sai' && /^[a-z][).:]\s+/u.test(language(line.text, vocab.vertexLabels))
+      && !(vocab.task==='tsp' && line.region==='solution' && /^[a-d][).]\s*tu\b/u.test(fold(line.text)))
       && !/^[a-z][).:]\s*(?:dung|sai|d|s)(?:$|[\s.;,])/u.test(language(line.text, vocab.vertexLabels))) return 'question';
     return undefined;
   };
@@ -157,7 +158,7 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
   }
   const restore = <T extends object>(target: T, value: T): void => {
     for (const key of Object.keys(target) as (keyof T)[]) delete target[key];
-    Object.assign(target, structuredClone(value));
+    Object.assign(target, value);
   };
   const globals = JSON.stringify([lastRelevant, [...tableLines], parsed.issues]);
   const checkpoints: Checkpoint[] = [];
@@ -171,12 +172,12 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
     const checkpoint = changed < 0 ? undefined : seed.checkpoints.find(point => point.end > changed);
     if (checkpoint) {
       resume = checkpoint.position;
-      parsed.steps = structuredClone(seed.parsed.steps.slice(0, checkpoint.sizes[0]));
-      parsed.ignored = structuredClone(seed.parsed.ignored.slice(0, checkpoint.sizes[1]));
+      parsed.steps = seed.parsed.steps.slice(0, checkpoint.sizes[0]);
+      parsed.ignored = seed.parsed.ignored.slice(0, checkpoint.sizes[1]);
       parsed.unchecked = seed.parsed.unchecked.slice(0, checkpoint.sizes[2]);
-      parsed.issues = structuredClone(seed.parsed.issues.slice(0, checkpoint.sizes[3]));
-      restore(context, checkpoint.context); restore(understanding, checkpoint.understanding);
-      for (const [key, value] of checkpoint.routes) numberedRoutes.set(key, structuredClone(value));
+      parsed.issues = seed.parsed.issues.slice(0, checkpoint.sizes[3]);
+      restore(context, checkpoint.context); restore(understanding, copyUnderstanding(checkpoint.understanding));
+      for (const [key, value] of checkpoint.routes) numberedRoutes.set(key, value);
     }
   }
   for (let i = resume; i < ordered.length; i++) {
@@ -185,29 +186,30 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
     const point: Checkpoint = { position, end: position + 1, sizes: [parsed.steps.length, parsed.ignored.length, parsed.unchecked.length, parsed.issues.length], context, understanding, routes: numberedRoutes };
     if (memo && !memo.seed) checkpoints.push(point);
     if (memo && !memo.seed) {
-      point.context = structuredClone(context); point.understanding = structuredClone(understanding); point.routes = structuredClone(numberedRoutes);
+      point.context = {...context}; point.understanding = copyUnderstanding(understanding); point.routes = new Map(numberedRoutes);
     }
     const state = JSON.stringify([context, [...numberedRoutes], { ...understanding, numbers: [...understanding.numbers], pairings: [...understanding.pairings] },
-      parsed.steps.some(s => s.claim.type === 'dijkstra_select'), parsed.steps.find(s => s.claim.type === 'dijkstra_init')?.claim, globals]);
+      parsed.steps.some(s => s.claim.type === 'dijkstra_select'), parsed.steps.find(s => s.claim.type === 'dijkstra_init')?.claim, globals,
+      !!ordered[position-1]?.skipped && /[→-]\s*$/u.test(symbols(ordered[position-1]!.text))]);
     point.state = state;
     const tail = seed?.globals === globals && position > lastChanged ? seed.checkpoints.find(saved => saved.position === position && saved.state === state) : undefined;
     if (tail && seed) {
-      const delta = structuredClone(seed.parsed.steps.slice(tail.sizes[0]));
-      for (const step of delta) { step.claim.step = parsed.steps.length + 1; parsed.steps.push(step); }
-      parsed.ignored.push(...structuredClone(seed.parsed.ignored.slice(tail.sizes[1])));
+      const delta = seed.parsed.steps.slice(tail.sizes[0]);
+      for (const step of delta) parsed.steps.push({...step,claim:{...step.claim,step:parsed.steps.length+1}});
+      parsed.ignored.push(...seed.parsed.ignored.slice(tail.sizes[1]));
       parsed.unchecked.push(...seed.parsed.unchecked.slice(tail.sizes[2]));
-      parsed.issues.push(...structuredClone(seed.parsed.issues.slice(tail.sizes[3]).filter(issue => issue.code !== 'no_solution_lines')));
+      parsed.issues.push(...seed.parsed.issues.slice(tail.sizes[3]).filter(issue => issue.code !== 'no_solution_lines'));
       break;
     }
     const cacheKey = JSON.stringify([ordered[i]!.index, ordered[i]!.page, state]);
     const hit = memo?.entries.get(cacheKey);
     const dependencies = (window: number): string => keys.slice(position, position + window).join('\0');
     if (hit && dependencies(hit.window) === hit.dependencies) {
-      const delta = structuredClone(hit.delta);
-      for (const step of delta.steps) { step.claim.step = parsed.steps.length + 1; parsed.steps.push(step); }
+      const delta = hit.delta;
+      for (const step of delta.steps) parsed.steps.push({...step,claim:{...step.claim,step:parsed.steps.length+1}});
       parsed.ignored.push(...delta.ignored); parsed.unchecked.push(...delta.unchecked); parsed.issues.push(...delta.issues);
-      restore(context, hit.context); restore(understanding, hit.understanding);
-      numberedRoutes.clear(); for (const [key, value] of hit.routes) numberedRoutes.set(key, structuredClone(value));
+      restore(context, hit.context); restore(understanding, copyUnderstanding(hit.understanding));
+      numberedRoutes.clear(); for (const [key, value] of hit.routes) numberedRoutes.set(key, value);
       point.end = position + hit.window;
       i += hit.count - 1;
       continue;
@@ -217,9 +219,16 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
     // memo write below; it must not skip recording the resulting context.
     do {
     const line = ordered[i]!;
+    if(line.text.trim() && !/^(.+?\bvoi\b.+?:|cach ghep\b)/u.test(fold(line.text))) delete understanding.ordinalPairings;
+    if(line.skipped && /^.+?\bvoi\b.+?:/u.test(fold(line.text))) (understanding.ordinalPairings??=[]).push(null);
     if (line.text.trim() && !/\b(?:th\s*\d+|truong hop|chon|di lai canh|tong trong so ban dau|chi phi (?:nhan doi|di lap|di lai) toi uu)\b/u.test(fold(line.text))) delete understanding.chosen;
     if (line.text.trim() && !/^(?:\s*(?:th\s*\d+|truong hop\s*\(?\d+\)?|cach\s*\(\d+\)|\(\d+\))\s*:?)|(?:chon\s+(?:truong hop|th|cach)\s*\(?\d+)/u.test(fold(line.text))) understanding.pairings.clear();
     const previousNumeric = understanding.previous;
+    const previousLine=ordered[i-1];
+    if(!ignoredReason(line) && previousLine?.skipped && /[→+=-]\s*$/u.test(symbols(previousLine.text))) {
+      delete context.walk;delete context.kind;delete understanding.nnWalk;
+      parsed.unchecked.push(line.index);issue('unparsed_line',[line]);continue;
+    }
     delete understanding.previous;
     // A heading can bind only the next logical line, including wrapped sums.
     const { postmanSum, postmanHeading, walk, kind } = context;
@@ -286,7 +295,17 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       if (typeof key === 'string' && /^\d+$/u.test(key)) observedEnd = Math.max(observedEnd, (narrativePositions[Number(key)] ?? narrativeBarrier) + 1);
       return Reflect.get(target, key, receiver) as unknown;
     } });
-    const narrative = literalLabel ? undefined : parseNarrative(observedLines, vocab, numberedRoutes, threshold, understanding);
+    let narrative = literalLabel ? undefined : parseNarrative(observedLines, vocab, numberedRoutes, threshold, understanding,walk);
+    if (narrative) {
+      const lastPosition=narrativePositions[narrative.count-1]!;
+      const following=ordered[lastPosition+1];
+      // Skipping a wrapped continuation cannot turn the remaining prefix into
+      // a complete tour or equality. Its content is missing, not disproved.
+      if (following?.skipped && (/^(?:→|=|\+)/u.test(symbols(following.text)) || /[→+=-]\s*$/u.test(symbols(narrativeLines[narrative.count-1]!.text)))
+        && narrative.entries.some(({body})=>['walk','length','postman_base_length','postman_total_length'].includes(body.type))) {
+        narrative={count:narrative.count,entries:[],unchecked:true};
+      }
+    }
     delete understanding.previous;
     if (narrative) {
       if (narrative.prose) for (const source of narrativeLines.slice(0, narrative.count)) parsed.ignored.push({ line: source.index, reason: 'prose' });
@@ -310,7 +329,6 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       i = end;
       continue;
     }
-    delete understanding.nnWalk;
     const sources = [line];
     observedEnd = Math.max(observedEnd, i + 2);
     while (joinsLogicalLine(sources.at(-1)!, ordered[i + 1] ?? { ...line, text: '' }, vocab.task)) {
@@ -378,6 +396,10 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       if (incomplete) {
         parsed.unchecked.push(...sources.map((s) => s.index)); issue('unparsed_line', sources);
       } else if (bodies.length) {
+        if (vocab.task==='postman' && !/\b(?:hanh trinh|chu trinh|nguoi (?:dua thu|di))\b/u.test(fold(parseText))
+          && bodies.some(({body})=>body.type==='walk' && body.kind==='postman_tour' && body.vertices[0]!==body.vertices.at(-1))) {
+          parsed.unchecked.push(...sources.map(source=>source.index));issue('unparsed_line',sources);continue;
+        }
         // A line is atomic for grading. Keeping a recognized fragment when a
         // sibling fragment is unknown can make core grade it without context.
         const priorSelection = parsed.steps.some((step) => step.claim.type === 'dijkstra_select');
@@ -406,6 +428,8 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       parsed.unchecked.push(...sources.map((s) => s.index)); issue(error.code, sources); issue('unparsed_line', sources);
     }
     } while (false);
+    if (!parsed.steps.slice(sizes[0]).some(s=>s.claim.type==='nn_step')
+      && !(parsed.ignored.length>sizes[1]! && parsed.ignored.slice(sizes[1]).every(item=>['empty','struck'].includes(item.reason)))) delete understanding.nnWalk;
     if (memo) {
       // A proxy records actual narrative lookahead, including failed branches;
       // unrelated distant text cannot invalidate this lexical transaction.
@@ -413,9 +437,11 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
       const window = end - position;
       point.end = end;
       if (memo.entries.size >= 4096) memo.entries.clear();
-      memo.entries.set(cacheKey, structuredClone({ dependencies: dependencies(window), window, count: i - position + 1,
+      // Claims/issues are immutable inside parsePrimary. Only the returned
+      // parseWork result is mutable and receives a deep copy at its boundary.
+      memo.entries.set(cacheKey, { dependencies: dependencies(window), window, count: i - position + 1,
         delta: { steps: parsed.steps.slice(sizes[0]), ignored: parsed.ignored.slice(sizes[1]), unchecked: parsed.unchecked.slice(sizes[2]), issues: parsed.issues.slice(sizes[3]) },
-        context, understanding, routes: numberedRoutes }));
+        context:{...context}, understanding:copyUnderstanding(understanding), routes:new Map(numberedRoutes) });
     }
   }
 
@@ -423,7 +449,7 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
   if (memo) {
     if (memo.complete.size >= 256) memo.complete.clear();
     memo.complete.set(completeKey, parsed);
-    if (!memo.seed) memo.seed = structuredClone({ keys, parsed, checkpoints, globals });
+    if (!memo.seed) memo.seed = { keys, parsed, checkpoints, globals };
   }
   return parsed;
 }

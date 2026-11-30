@@ -4,7 +4,7 @@ import { validateSpec } from '../validate.js';
 import { solveTsp } from '../solvers/tsp.js';
 import { AlgorithmChecker } from './algorithms.js';
 import { checkWalkClaim } from './walk.js';
-import { compare, equal, fail, object, pass, skip } from './result.js';
+import { compare, equal, fail, object, pass, sameNumber, skip } from './result.js';
 import type { CheckResult } from './result.js';
 
 function route(value: unknown): { vertices: string[]; edgeIds?: string[] } | null {
@@ -47,6 +47,8 @@ export function checkFinalAnswer(spec: ProblemSpec, value: unknown, answer: unkn
   if (!object(value)) {
     const expected = spec.task.type === 'tsp' && spec.task.method === 'nearest_neighbor' && nearestLength !== undefined
       ? nearestLength : scalarAnswer(spec, answer);
+    if (['shortest_path','postman','tsp'].includes(spec.task.type)
+      && typeof expected==='number' && typeof value==='number' && sameNumber(expected,value)) return pass({expected,got:value});
     if (typeof value === 'number' && value !== expected && nearestLength === undefined && ambiguousNearestAnswer(spec)) return skip('ambiguous_nearest_answer');
     return expected === undefined ? skip('answer_shape') : compare(expected, value, 'KET_LUAN_KHONG_SUY_RA');
   }

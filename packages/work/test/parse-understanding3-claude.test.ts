@@ -65,3 +65,25 @@ describe('understanding batch 3 reviewer regressions', () => {
     expect(graded.result.verdict).toBe('SAI');
   });
 });
+
+describe('understanding batch 4 reviewer regressions', () => {
+  const K = makeSpec(['A', 'B', 'C', 'D'], [['A', 'B', 5], ['B', 'C', 3], ['C', 'D', 6], ['D', 'A', 4], ['A', 'C', 9], ['B', 'D', 8]], { type: 'tsp', start: 'A', method: 'optimal' });
+  it('keeps a single named shortest tour on the route/sum slots in a TSP task', () => {
+    for (const text of ['Chu trình ngắn nhất là A-B-C-D-A (18)', 'Vậy chu trình ngắn nhất là ABCDA, dài 18.']) {
+      const parsed = parseWork(linesOf([text]), vocabularyOf(K));
+      expect(parsed.unchecked, text).toEqual([]);
+      expect(parsed.steps.map(s => s.claim.type), text).toContain('walk');
+    }
+  });
+
+  it('checks a time calculation with constants from the question in a shortest-path task', () => {
+    const S = makeSpec(['A', 'B', 'C'], [['A', 'B', 1.5], ['B', 'C', 2.5], ['A', 'C', 6]], { type: 'shortest_path', from: 'A', to: 'C' });
+    const question = 'Xe đi từ A đến C với vận tốc 40 km/h và nghỉ 10 phút. Hỏi thời gian ít nhất (phút)?';
+    const lines = [question, 'Đường ngắn nhất: A → B → C, dài 1,5 + 2,5 = 4 (km)', 'Thời gian đi: 4/40 (giờ) = 4/40 · 60 = 6 phút', 'Tổng thời gian: 6 + 10 = 16 phút']
+      .map((text, index) => ({ text, index, page: 0, region: index === 0 ? 'question' : 'solution', conf: 1, alternatives: [] }) as WorkLine);
+    const right = gradeWork(S, parseWork(lines, vocabularyOf(S, [question])));
+    expect(right.result.verdict).toBe('DUNG');
+    const off = lines.map(l => l.index === 3 ? { ...l, text: 'Tổng thời gian: 6 + 10 = 17 phút' } : l);
+    expect(gradeWork(S, parseWork(off, vocabularyOf(S, [question]))).result.verdict).toBe('SAI');
+  });
+});

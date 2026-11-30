@@ -408,8 +408,9 @@ const writtenQuantity = /\b(?:mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s+(?:din
 export function planningProse(input: string): boolean {
   const text = fold(input);
   const intent = /\b(?:(?:can|se|dinh|du kien)\s+(?:tim|tinh|dung|chon)|ta\s+(?:tim|se))\b/u.exec(text);
-  if (!intent) return false;
-  const prefix = text.slice(0, intent.index);
+  const returnPlan = /^de quay (?:tro )?(?:ve|lai)\b/u.test(text);
+  if (!intent && !returnPlan) return false;
+  const prefix = text.slice(0, intent?.index ?? 0);
   if (!/^de\b/u.test(text) && /\b(?:duong|chu trinh|lo trinh|hanh trinh|tuyen)\b/u.test(prefix)) return false;
   return !/\d|[=+?]|\bla\b|\b(?:khong|chua|chang|hoac)\b/u.test(text)
     && !/(?:→|-)\s*[\p{L}\p{N}_]+\s*(?:→|-)/u.test(text);
@@ -427,6 +428,7 @@ export function unparsedContent(input: string, vocab: WorkVocabulary): boolean {
 }
 export function qualitativeProse(input: string, vocab: WorkVocabulary): boolean {
   if (planningProse(input)) return true;
+  if (symbols(input)==='=' || /^[\p{L}]$/u.test(symbols(input)) && !/^[ds]$/u.test(fold(input)) && vocab.questionFormat!=='trac_nghiem') return true;
   // "Chưa thăm" qualifies an algorithm's candidate set, not a negative
   // assertion about a named vertex. Keep this established procedural prose.
   if (/^moi buoc\b/u.test(fold(input)) && !hasWrittenLabel(input, vocab)

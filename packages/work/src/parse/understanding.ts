@@ -7,6 +7,7 @@ import { namedWalk } from './named-walk.js';
 import { proseClause } from './prose.js';
 import { educationalSlots } from './educational-slots.js';
 import { listItems } from './syntax.js';
+import { traversalSlots } from './traversal-slots.js';
 
 type Pairing = Extract<ClaimBody, { type: 'postman_pairing' }>;
 export interface UnderstandingContext {
@@ -16,6 +17,13 @@ export interface UnderstandingContext {
   nnWalk?: string[];
   chosen?: Pairing;
   totalHeading?: boolean;
+  ordinalPairings?: (Pairing|null)[];
+}
+/** Grammar transactions mutate containers, never the claims held in them. */
+export function copyUnderstanding(state: UnderstandingContext): UnderstandingContext {
+  return {...state,numbers:new Set(state.numbers),pairings:new Map(state.pairings),
+    ...(state.nnWalk?{nnWalk:[...state.nnWalk]}:{}),
+    ...(state.ordinalPairings?{ordinalPairings:[...state.ordinalPairings]}:{})};
 }
 const num = '\\d+(?:[.,]\\d+)?';
 const numberOf = (s: string): number => Number(s.replace(',', '.'));
@@ -75,7 +83,12 @@ export function recordUnderstanding(body: ClaimBody, raw: string, state: Underst
 }
 /** Closed grammar for calculations, with provenance checked before producing claims. */
 export function calculationClaims(input: string, state: UnderstandingContext): ClaimBody[] | undefined {
-  const text = input.trim().replace(/[.]$/u, '').replace(/^(?:(?:tổng\s+)?thời gian(?:\s+(?:đi|di chuyển|cả chuyến))?|đổi đơn vị)\s*(?::|=|là)\s*/iu, '');
+  const text = input.trim().replace(/[.]$/u, '').replace(/^(?:⇒\s*)?(?:Vậy\s+)?(?:(?:tổng\s+)?thời gian(?:\s+(?:đi|di chuyển|cả chuyến|cần(?: đi)?|ngắn nhất|nhỏ nhất))?|đổi đơn vị)\s*(?::|=|là|bằng)\s*:?\s*/iu, '');
+  const timeScalar = text.match(new RegExp(`^(${num})\\s*\\(?giờ\\)?$`,'iu'));
+  if (timeScalar && /thoi gian/u.test(fold(input))) {
+    const value=numberOf(timeScalar[1]!);
+    return state.numbers.has(value) ? [{type:'arithmetic',expression:String(value),value}] : undefined;
+  }
   const continuation = text.match(new RegExp(`^=\\s*(${num})\\s*\\(?(${unit})\\)?$`, 'iu'));
   if (continuation) return state.previous ? [{ type: 'unit_conversion', from: state.previous, to: { value: numberOf(continuation[1]!), unit: canonicalUnit(continuation[2]!) } }] : undefined;
   const direct = text.match(new RegExp(`^(${num})\\s*\\(?(${unit})\\)?\\s*=\\s*(${num})\\s*\\(?(${unit})\\)?$`, 'iu'));
@@ -137,11 +150,16 @@ function readUnderstandingClaims(input: string, vocab: WorkVocabulary, state: Un
   if (vocab.task === 'shortest_path' && /^(?:ghi lai:\s*)?(?:nhan|khoang cach|do dai)\b/u.test(fold(input))) return undefined;
   const named = namedWalk(input, vocab);
   if (named !== undefined) return named;
+  const traversal = traversalSlots(input, vocab);
+  if (traversal !== undefined) return traversal;
   const educational = educationalSlots(input, vocab);
   if (educational !== undefined) return educational;
   if (/[-—–]{2,}/u.test(input)) return null;
   const text = fold(input).replace(/[.;]+$/u, '').replace(/^[+→)\s]+/u, '');
   if (/[?]|\b(?:hoac|co le)\b/u.test(text)) return undefined;
+  // Endpoint-only narration cannot identify one of several parallel edges.
+  // In particular, its written weight must never be used to pick an edge name.
+  if (/\bluot\b/u.test(text) && /\bcanh\b/u.test(text) && /\bdai\b/u.test(text)) return null;
   const label = vocab.vertexLabels.map(v => escapeRegex(fold(v))).sort((a, b) => b.length - a.length).join('|');
   const exact = (s: string): string => vocab.vertexLabels.find(v => fold(v) === s)!;
   const count = text.match(/^(?:tu do thi (?:tren|nay) ta thay\s+)?do thi co (\d+) dinh(?: nhung)?$/u);
@@ -155,18 +173,66 @@ function readUnderstandingClaims(input: string, vocab: WorkVocabulary, state: Un
   const pair = `(?:(${label})\\s*,\\s*(${label})|(${label})(${label}))`;
   const dPair = `d\\s*\\(?\\s*${pair}\\s*\\)?`;
   if (vocab.task === 'postman') {
+    const repeated = text.match(/^((?:(?:cac|hai) )?dinh (?:bac )?le(?: la)?\s*:?\s*.+?)\s*[,.;]\s*((?:ta )?di lap(?: lai)? duong .+)$/u);
+    if (repeated) {
+      const subject = repeated[1]!.replace(/^(?:(?:cac|hai) )?dinh (?:bac )?le(?: la)?\s*:?\s*/u,'');
+      const vertices = list(subject.replace(/\bva\b/gu,','),vocab);
+      const duplicate = understandingClaims(repeated[2]!,vocab,state);
+      return vertices && duplicate?.length ? [{type:'odd_vertices',vertices},...duplicate] : null;
+    }
+    const ordinalCandidate=text.match(/^(.+?):\s*(.+),\s*tong\s+([\d.,]+)$/u);
+    if(ordinalCandidate && /\bvoi\b/u.test(ordinalCandidate[1]!)) {
+      const pairs=ordinalCandidate[1]!.split(/\s*,\s*/u).map(part=>list(part.replace(/\bvoi\b/gu,','),vocab));
+      const fragments=ordinalCandidate[2]!.split(/,\s*(?=[\p{L}_][\p{L}\p{N}_]*\s*=)/u);
+      if(pairs.some(pair=>pair?.length!==2) || fragments.length!==pairs.length) return null;
+      const lengths: Extract<ClaimBody,{type:'length'}>[]=[];
+      for(let i=0;i<fragments.length;i++) {
+        const m=fragments[i]!.match(/^([\p{L}\p{N}_]+)\s*=\s*([\d.,+\s]+?)(?:\s*=\s*([\d.,]+))?$/u);
+        const route=m && writtenRoute(m[1]!,{...vocab,vertexLabels:vocab.vertexLabels.map(fold)})?.map(exact);
+        const terms=m?.[2]!.split('+').map(s=>numberOf(s.trim()));
+        if(!m || !route || !terms || !m[3] && terms.length>1 || route[0]!==pairs[i]![0] || route.at(-1)!==pairs[i]![1]) return null;
+        lengths.push({type:'length',vertices:route,value:numberOf(m[3]??m[2]!),...(m[3]?{terms}:{})});
+      }
+      const body: Pairing={type:'postman_pairing',pairs:pairs as [string,string][],terms:lengths.map(body=>body.value),value:numberOf(ordinalCandidate[3]!)};
+      (state.ordinalPairings??=[]).push(body);
+      return [...lengths,body];
+    }
+    const chosenOrdinal=text.match(/^cach ghep (?:thu )?(nhat|hai|ba|\d+) co tong (?:nho|ngan) nhat (?:la|bang) ([\d.,]+)\.\s*(.+)$/u);
+    if(chosenOrdinal) {
+      const ordinals: Record<string,number>={nhat:1,hai:2,ba:3};
+      const previous=state.ordinalPairings?.[(ordinals[chosenOrdinal[1]!]??Number(chosenOrdinal[1]))-1];
+      const duplicate=understandingClaims(chosenOrdinal[3]!,vocab,state);
+      if(!previous || !duplicate?.length || !duplicate.every(body=>body.type==='postman_duplicate')) return null;
+      const pairs=duplicate.map(body=>[body.vertices[0]!,body.vertices.at(-1)!]);
+      if(JSON.stringify(pairs)!==JSON.stringify(previous.pairs)) return null;
+      return [{...previous,value:numberOf(chosenOrdinal[2]!),chosen:true},...duplicate];
+    }
     if (/^cac (?:cach|truong hop) ghep cap\s*:$/u.test(fold(input))) return [];
-    const duplicatePaths = text.match(/^(?:(?:cac )?canh di lap (?:la|gom)|(?:ta\s+)?di lap(?: lai)? (?:cac )?(?:duong|canh))\s+(.+)$/u);
+    const duplicatePaths = text.match(/^(?:(?:cac )?canh (?:phai )?di lap (?:la|gom)|(?:ta\s+)?di lap(?: lai)? (?:cac )?(?:duong|canh))\s+(.+)$/u);
     if (duplicatePaths) {
-      const paths = listItems(duplicatePaths[1]!).map(path => list(symbols(path), vocab));
+      const route = writtenRoute(duplicatePaths[1]!,{...vocab,vertexLabels:vocab.vertexLabels.map(fold)});
+      if (route && /\bduong\b/u.test(duplicatePaths[0]!) && !/[,;]/u.test(duplicatePaths[1]!)) return [{type:'postman_duplicate',vertices:route.map(exact)}];
+      const paths = duplicatePaths[1]!.split(/\s*(?:[,;]|\bva\b|\bvoi\b| - )\s*/u).filter(Boolean).map(path => list(symbols(path), vocab));
       if (!paths.length || paths.some(path => !path || path.length < 2)) return null;
       // Comma-separated consecutive edges denote one path. Disjoint paths
       // separated by “và” retain their independent pairing meaning.
       if (paths.slice(1).every((path, index) => path![0] === paths[index]!.at(-1))) {
         return [{ type: 'postman_duplicate', vertices: [paths[0]![0]!, ...paths.flatMap(path => path!.slice(1))] }];
       }
-      if (!/\b(?:va|voi)\b/u.test(duplicatePaths[1]!)) return null;
-      return paths.map(vertices => ({ type: 'postman_duplicate', vertices: vertices! }));
+      // Split only at a literal endpoint discontinuity. Never reverse a piece
+      // or consult graph adjacency to make the list fit.
+      const groups: string[][] = [];
+      for (const path of paths) {
+        const previous=groups.at(-1);
+        if (previous && previous.at(-1)===path![0]) previous.push(...path!.slice(1));
+        else {
+          // A shared endpoint in the wrong written orientation admits another
+          // segmentation. Do not turn it into independent duplicated paths.
+          if(previous?.some(vertex=>path!.includes(vertex))) return null;
+          groups.push([...path!]);
+        }
+      }
+      return groups.map(vertices => ({ type: 'postman_duplicate', vertices }));
     }
     const extra = text.match(new RegExp(`^(?:cong|them) chi phi (?:nhan doi|di lap|di lai) toi uu\\s*=\\s*(${num})\\s*(?:km|m|phut)?\\s*(?:=>|⇒|→)\\s*tong$`, 'u'));
     if (extra) {
@@ -273,25 +339,57 @@ function readUnderstandingClaims(input: string, vocab: WorkVocabulary, state: Un
   const disconnected = new RegExp(`^(?:do thi khong lien thong,?\\s*(?:chang han\\s+)?)?giua hai dinh (${label}) va (${label}) khong co duong di$`, 'u').exec(text);
   if (disconnected) return [...(/^do thi/u.test(text) ? [{ type: 'connected' as const, value: false }] : []), { type: 'reachable', from: exact(disconnected[1]!), vertices: [exact(disconnected[2]!)], value: false }];
   if (vocab.task === 'tsp') {
-    const nn = new RegExp(`^tu (${label}),?\\s*(?:dinh|lang gieng) (?:chua (?:den|tham|di qua) )?gan nhat la (${label}),?\\s*(.+?)\\s*=\\s*(${num})(?:\\s*\\(?(?:${fold(money)}|km|m)\\)?)?$`, 'u').exec(text);
-    if (nn) {
-      const from = exact(nn[1]!), to = exact(nn[2]!), vertices = list(nn[3]!, vocab);
-      if (vertices?.length === 2 && vertices[0] === from && vertices[1] === to) return [{ type: 'nn_step', from, to }, { type: 'length', vertices, value: numberOf(nn[4]!) }];
+    const row = input.trim().replace(/[.]$/u,'').match(/^(?:Xuất phát từ|Bắt đầu tại)\s+(\S+)\s*[,;:]\s*(?:chu trình\s+)?(.+?)\s*[,;]\s*tổng (?:chiều dài|chi phí|độ dài)\s*:?\s*([\d.,]+)\s*(?:km|m)?$/iu)
+      ?? input.trim().replace(/[.]$/u,'').match(/^Điểm xuất phát\s+(\S+)\s*(?:→|->)\s*(.+?)\s*(?:→|->)\s*([\d.,]+)\s*(?:km|m)?$/iu);
+    if (row) {
+      const vertices=writtenRoute(row[2]!,vocab), start=vocab.vertexLabels.find(v=>fold(v)===fold(row[1]!));
+      return vertices && start===vertices[0] ? [{type:'walk',kind:'tsp_tour',vertices},{type:'length',vertices,value:numberOf(row[3]!)}] : null;
     }
-    const back = new RegExp(`^(?:(?:den day )?het dinh chua (?:den|tham|di qua),?\\s*(?:vi vay\\s+)?)?quay (?:tro )?ve (${label})[,:]?\\s*(.+?)\\s*=\\s*(${num})(?:\\s*\\(?${fold(money)}\\)?)?$`, 'u').exec(text);
+    const nnText=text.replace(/^(?:xuat phat tu|bat dau tai)\b/u,'tu')
+      .replace(/,\s*trong cac dinh chua (?:den|tham|di qua),\s*(?:dinh )?gan nhat/u,', dinh gan nhat');
+    const nn = new RegExp(`^tu (${label}),?\\s*(?:dinh|lang gieng) (?:chua (?:den|tham|di qua) )?gan (?:(${label}) )?nhat la (${label}),?\\s*(.+?)\\s*=\\s*(${num})(?:\\s*\\(?(?:${fold(money)}|km|m)\\)?)?$`, 'u').exec(nnText);
+    if (nn) {
+      const from = exact(nn[1]!), to = exact(nn[3]!), vertices = list(nn[4]!, vocab);
+      if (nn[2] && nn[2]!==nn[1]) return null;
+      if (vertices?.length === 2 && vertices[0] === from && vertices[1] === to) return [{ type: 'nn_step', from, to }, { type: 'length', vertices, value: numberOf(nn[5]!) }];
+    }
+    const back = new RegExp(`^(?:(?:den day )?(?:het|khong con) dinh chua (?:den|tham|di qua),?\\s*)?(?:(?:vi vay|do do)\\s+)?quay (?:tro )?ve (${label})[,:]?\\s*(.+?)\\s*=\\s*(${num})(?:\\s*\\(?(?:${fold(money)}|km|m)\\)?)?$`, 'u').exec(text);
     if (back) {
       const vertices = list(back[2]!, vocab), walk = state.nnWalk;
-      if (walk && vertices?.length === 2 && vertices[0] === walk.at(-1) && vertices[1] === walk[0] && exact(back[1]!) === walk[0]) return [{ type: 'walk', kind: 'tsp_tour', vertices: [...walk, walk[0]!] }, { type: 'length', vertices, value: numberOf(back[3]!) }];
+      if (walk && vertices?.length === 2 && vertices[0] === walk.at(-1) && vertices[1] === exact(back[1]!)) return [{ type: 'walk', kind: 'tsp_tour', vertices: [...walk, exact(back[1]!)] }, { type: 'length', vertices, value: numberOf(back[3]!) }];
+      return null;
     }
     const start = new RegExp(`^(?:\\+\\)\\s*)?(?:use|dung|su dung|ap dung) thuat toan lang gieng gan nhat (?:doi voi|tu) dinh xuat phat (${label}),?\\s*(?:ta co)?\\s*:$`, 'u').exec(fold(input));
     if (start) { state.nnWalk = [exact(start[1]!)]; return []; }
   }
-  return calculationClaims(input, state);
+  // In shortest_path tasks weights may themselves be hours. The common route
+  // length/final-answer slots check these against the graph, like kilometres.
+  // A calculation whose every constant has a provenance (earlier claim, question
+  // text, unit factor) is still arithmetic, e.g. distance/speed then + rest time.
+  const calculation=calculationClaims(input,state);
+  if (vocab.task==='shortest_path' && /\bthoi gian\b/u.test(text)) return calculation?.length ? calculation : undefined;
+  return calculation??(/^(?:⇒\s*)?(?:vay )?(?:tong )?thoi gian\b/u.test(text)?null:undefined);
 }
 
 /** A declared list of equal cheapest tours is a set of independent candidates. */
 export function tourConclusion(input: string, vocab: WorkVocabulary): ClaimBody[] | undefined {
   if (vocab.task !== 'tsp') return undefined;
+  const declaration=input.trim().replace(/^(?:⇒\s*|Vậy\s*)/iu,'').replace(/^[a-d][).]\s*/iu,'').replace(/[.]$/u,'')
+    .match(/^Chu trình ngắn nhất (?:có (?:độ dài|chiều dài)|dài)\s+([\d.,]+)\s*(?:km|m)?\s*,\s*(?:gồm(?: các chu trình)?|đó là(?: các chu trình)?)\s*:\s*(.+)$/iu);
+  if(declaration) {
+    const tours=declaration[2]!.split(/\s*,\s*/u).map(route=>writtenRoute(route,vocab));
+    if(tours.some(route=>!route)) return undefined;
+    const value=numberOf(declaration[1]!);
+    return [...tours.flatMap(vertices=>[{type:'walk' as const,kind:'tsp_tour' as const,vertices:vertices!},{type:'length' as const,vertices:vertices!,value}]),{type:'final_answer',value}];
+  }
+  const forward = input.trim().replace(/^[a-d][).]\s*/iu,'').replace(/[.]$/u,'').match(/^(?:(Một|Hai|Ba|Bốn|\d+)\s+(?:đường đi|chu trình)|Các chu trình)\s+ngắn nhất\s+có\s+(?:(?:cùng\s+)?(?:chiều dài|độ dài|tổng chi phí))\s+([\d.,]+)\s*(?:km|m)?\s*(?:,\s*đó là(?: các chu trình)?\s*)?:\s*(.+)$/iu);
+  if (forward) {
+    const tours=forward[3]!.split(/\s*,\s*/u).map(route=>writtenRoute(route,vocab));
+    const counts: Record<string,number>={mot:1,hai:2,ba:3,bon:4};
+    if (tours.some(route=>!route) || forward[1] && (counts[fold(forward[1])]??Number(forward[1]))!==tours.length) return undefined;
+    const value=numberOf(forward[2]!);
+    return [...tours.flatMap(vertices=>[{type:'walk' as const,kind:'tsp_tour' as const,vertices:vertices!},{type:'length' as const,vertices:vertices!,value}]),{type:'final_answer',value}];
+  }
   const match = input.trim().replace(/[.]$/u, '').match(/^(?:Vậy\s+)?(?:có\s+(\d+)\s+chu trình|các chu trình)\s+(.+?)\s+(?:thỏa mãn đề bài và chi phí|(?:đều\s+)?có chi phí)\s+(?:thấp|nhỏ) nhất là\s+([\d.,]+)\s*(?:nghìn đồng|ngđ|đ|k)?$/iu);
   if (!match) return undefined;
   const tours = match[2]!.split(/\s*,\s*/u).map(route => writtenRoute(route, vocab));

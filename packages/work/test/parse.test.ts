@@ -156,7 +156,8 @@ describe('prose work parser, batch 3.2', () => {
       { type: 'odd_vertices', vertices: ['A', 'B', 'E', 'F'] }, { type: 'degree', v: 'A', value: 1 }, { type: 'degree', v: 'F', value: 3 },
     ]));
     expect(bodies(['A với B, E với F: ACB = 4 + 5 = 9, EDF = 2 + 3 = 5, tổng 14;'], postman)).toEqual([
-      { type: 'length', vertices: ['A', 'C', 'B'], value: 9 }, { type: 'length', vertices: ['E', 'D', 'F'], value: 5 },
+      { type: 'length', vertices: ['A', 'C', 'B'], terms: [4,5], value: 9 }, { type: 'length', vertices: ['E', 'D', 'F'], terms: [2,3], value: 5 },
+      {type:'postman_pairing',pairs:[['A','B'],['E','F']],terms:[9,5],value:14},
     ]);
     expect(bodies(['Đường đi ngắn nhất từ D đến A là DBA và có độ dài là 4 + 1 = 5. Các cạnh đi lặp là DB, BA.'], postman)).toEqual([
       { type: 'shortest_length', from: 'D', to: 'A', value: 5 },

@@ -3,7 +3,8 @@ import type { WorkVocabulary } from '../types.js';
 import { fold, escapeRegex } from './text.js';
 import { labelList, LabelError } from './labels.js';
 import { proseClause, qualitativeProse } from './prose.js';
-import { subordinateNotes } from './syntax.js';
+import { assertionClauses, subordinateNotes } from './syntax.js';
+import { traversalSlots } from './traversal-slots.js';
 
 const labelsOf = (input: string, vocab: WorkVocabulary): string[] | undefined => {
   try {
@@ -11,7 +12,7 @@ const labelsOf = (input: string, vocab: WorkVocabulary): string[] | undefined =>
     return vertices.length ? vertices : undefined;
   } catch { return undefined; }
 };
-const clean = (input: string): string => fold(input).replace(/[.;]+$/u, '').trim();
+const clean = (input: string): string => fold(input).replace(/[.,;]+$/u, '').trim();
 
 /** Subject → label list → predicate/value. Parentheses are subordinate slots,
  * never part of the subject list and never permission to drop unknown text. */
@@ -22,9 +23,18 @@ export function educationalSlots(input: string, vocab: WorkVocabulary): ClaimBod
 function readEducationalSlots(input: string, vocab: WorkVocabulary): ClaimBody[] | null | undefined {
   const text = clean(input);
   if (/[?]|\b(?:hoac|co le)\b/u.test(text)) return undefined;
+  if (!/\b(?:bac|lien thong|di duoc|di toi|di den|den duoc|toi duoc|khong co canh|theo dinh)\b/u.test(text)) return undefined;
   const label = vocab.vertexLabels.map(v => escapeRegex(fold(v))).sort((a,b) => b.length-a.length).join('|');
   const exact = (value: string): string => vocab.vertexLabels.find(v => fold(v) === value)!;
 
+  // A note belongs to the immediately preceding subject, not every degree
+  // assertion later in the sentence (which may have the opposite parity).
+  const clauses = assertionClauses(text);
+  if (clauses.length > 1 && text.includes('(')) {
+    const groups = clauses.map(clause => educationalSlots(clause, vocab));
+    if (groups.every(group => group?.length)) return groups.flatMap(group => group!);
+    if (groups.some(group => group === null)) return null;
+  }
   const detached = subordinateNotes(text);
   if (detached?.notes.length) {
     const primary = educationalSlots(detached.main, vocab);
@@ -54,7 +64,7 @@ function readEducationalSlots(input: string, vocab: WorkVocabulary): ClaimBody[]
 
   const grouped = (source: string): ClaimBody[] | undefined => {
     if (/[()]/u.test(source)) return undefined;
-    const clauses = source.split(/(?<=\d)\s*,\s*|(?<=\d)\s+va\s+/u);
+    const clauses = source.split(/(?<=\d)\s*,\s*|(?<=\d)\s+va\s+|(?<=\bbac)\s*(?:,|\bva\b)\s*/u);
     const bodies: ClaimBody[] = [];
     for (const clause of clauses) {
       const m = clause.match(/^(?:cac dinh\s+|dinh\s+)?(.+?)\s+(?:deu\s+)?(?:co\s+)?(?:bac\s+(\d+)|(\d+)\s+bac)$/u);
@@ -73,9 +83,9 @@ function readEducationalSlots(input: string, vocab: WorkVocabulary): ClaimBody[]
     if (premise?.length) {
       const tail = causal[2]!.replace(/^(?:theo dinh (?:li|ly)\s+[\p{L}\d]+,?\s*)?(?:g|do thi)\s+/u, 'đồ thị ');
       const primary = tail.replace(/\([^()]*\)/gu, '').trim();
-      const conclusion = educationalSlots(primary, vocab) ?? proseClause(primary, vocab, { ...(/\bbac 1\b/u.test(causal[1]!) ? { reason: 'degree1' as const } : {}) });
+      const conclusion = educationalSlots(primary, vocab) ?? traversalSlots(primary, vocab) ?? proseClause(primary, vocab, { ...(/\bbac 1\b/u.test(causal[1]!) ? { reason: 'degree1' as const } : {}) });
       if (!conclusion?.length) return null;
-      const bodies = [...premise, ...conclusion];
+      const bodies = [...premise, ...conclusion.map(body => body.type==='hamilton_exists' && /\bbac 1\b/u.test(causal[1]!) ? {...body,reason:'degree1' as const} : body)];
       for (const note of tail.matchAll(/\(([^()]*)\)/gu)) {
         const extra = proseClause(note[1]!.replace(/^va\s+/u, '').replace(/khong co ca\s+/u, 'khong co '), vocab, {});
         if (!extra?.length) return null;

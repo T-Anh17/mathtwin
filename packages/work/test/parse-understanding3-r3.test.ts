@@ -158,8 +158,8 @@ describe('R3 category 9: named Euler edges and multiline explanatory parentheses
 describe('R3 safety 1a–1e', () => {
   it.each(['Theo định lí Dirac, đồ thị có ít nhất 1 chu trình Hamilton.', 'Theo định lí Dirac, đồ thị G có ít nhất 1 chu trình Hamilton.'])('1a never throws for %s', text => {
     const parsed = parse([text], K);
-    expect(parsed.unchecked).toEqual([0]);
-    expect(gradeWork(K, parsed).result.verdict).not.toBe('SAI');
+    expect(parsed.unchecked).toEqual([]);
+    expect(gradeWork(K, parsed).result.verdict).toBe('DUNG');
   });
   it('1a fuzzes 600 deterministic generated strings from vocabulary, foreign labels and numbers', () => {
     const tokens = ['Theo', 'định lí', 'Dirac', 'Ore', 'đồ thị', 'G', 'ít nhất', 'chu trình', 'Hamilton', 'bậc', 'lẻ', '(', ')', '=', ',', 'P', 'Q', 'X99', 'ζ', '0', '1', '97', '→'];
@@ -207,7 +207,9 @@ describe('R3 safety 1a–1e', () => {
       expect(reading.steps.some(s => s.claim.type === 'final_answer')).toBe(false);
       expect(gradeWork(O, reading).result.verdict).not.toBe('SAI');
     }
-    expect(parse(['Các cạnh đi lặp là RQ, PS.'], O).unchecked).toEqual([0]);
+    expect(parse(['Các cạnh đi lặp là RQ, PS.'], O).steps.map(s=>s.claim)).toMatchObject([
+      {type:'postman_duplicate',vertices:['R','Q']},{type:'postman_duplicate',vertices:['P','S']},
+    ]);
     for (const separator of [',', ' và ', ' với ']) {
       const parsed = check([`Các cạnh đi lặp là RQ${separator}QP.`], O);
       expect(parsed.steps).toHaveLength(1);
