@@ -139,12 +139,14 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
         text, index, page: 0, conf: 1, alternatives: [], region: 'solution', textConfirmed: true,
       })) }, ops);
     }
-    case 'work_answer': {
-      if (!s.workSource || !['work_review', 'result'].includes(s.stage) || !s.workLines.some((line) => line.index === e.answer.line)) return s;
-      const workLines = applyWorkAnswers(s.workLines, [e.answer]);
+    case 'work_answer': case 'work_answers': {
+      const answers = e.type === 'work_answer' ? [e.answer] : e.answers.filter((a) => s.workLines.some((line) => line.index === a.line));
+      if (!s.workSource || !['work_review', 'result'].includes(s.stage) || !answers.length
+        || e.type === 'work_answer' && !s.workLines.some((line) => line.index === e.answer.line)) return s;
+      const workLines = applyWorkAnswers(s.workLines, answers);
       const workPages = s.workPages?.map((p) => ({ ...p, lines: workLines.filter((l) => l.page === p.page).map((l, index) => ({ ...l, index })) }));
       return regrade({ ...s, workLines, ...(workPages ? { workPages } : {}),
-        workAnswers: [...s.workAnswers, structuredClone(e.answer)], reviewAcknowledged: false }, ops);
+        workAnswers: [...s.workAnswers, ...structuredClone(answers)], reviewAcknowledged: false }, ops);
     }
     case 'review_ack': {
       if (s.stage !== 'work_review' || s.workSource !== 'photo' || !s.workGrade || s.workGrade.questions.length) return s;

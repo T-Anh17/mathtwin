@@ -19,6 +19,13 @@ export const workVi = {
   left: 'Trái (%)', top: 'Trên (%)', right: 'Phải (%)', bottom: 'Dưới (%)',
   nothing: 'Không có gì ở đây', uncertain: 'chưa chắc', ask: 'Kiểm tra chỗ tiếp theo', ack: 'Đúng như bài em viết',
   solution: 'Bài làm', questionOrFigure: 'Đề, hình',
+  quickTitle: 'Soát nhanh các dòng',
+  quickIntro: 'Đối chiếu chữ máy đọc với ảnh. Dòng nào sai thì sửa; dòng nào không phải lời giải thì đánh dấu bỏ qua. Các dòng giữ nguyên coi như đúng.',
+  quickReading: 'Máy đọc chưa chắc', quickUnparsed: 'Máy chưa hiểu: sửa chữ nếu đọc sai, hoặc bỏ qua nếu chỉ là lời dẫn',
+  quickSkip: 'Bỏ qua dòng này (không phải phép tính)',
+  quickSubmit: (count: number) => `Xác nhận ${count} dòng và chấm lại`,
+  quickOpen: (count: number) => `Soát nhanh ${count} dòng`,
+  oneByOne: 'Hỏi từng câu',
   review: 'Xem các dòng đã đọc và vùng ảnh trước khi xác nhận.',
   status: (q: WorkQuestion) => q.reason === 'missing' ? 'Có thể sót dòng.' : q.kind === 'struck' ? 'Dòng này có thể bị gạch.'
     : q.kind === 'region' ? 'Dòng này là bài làm hay đề/hình?' : q.kind === 'reading' ? 'Máy đọc chưa chắc.' : 'Máy chưa hiểu dòng này.',

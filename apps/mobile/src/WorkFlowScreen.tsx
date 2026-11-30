@@ -149,7 +149,7 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
       ignoredLines={ignoredWorkLines(s.workLines, s.workPages ?? [])}
       onRestore={(line) => void action(async () => { await onEvent({ type: 'work_restore', line }); })}
       {...(s.workSource === 'photo' ? { onAcknowledge: () => void action(async () => { await onEvent({ type: 'review_ack' }); }) } : {})}
-      onAnswers={(answers) => void action(async () => { for (const answer of answers) await onEvent({ type: 'work_answer', answer }); })}/>
+      onAnswers={(answers) => void action(async () => { await onEvent({ type: 'work_answers', answers }); })}/>
     <div className="work-tools"><button className="btn btn-outline" disabled={busy || working} onClick={() => void action(async () => {
       await onEvent({ type: 'work_capture_photos', photos: s.workPhotos });
     })}>{m.add}</button><button className="btn btn-outline" onClick={switchManual}>{m.manual}</button></div>

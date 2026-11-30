@@ -23,3 +23,6 @@
 .result-screen .kv dd { margin-bottom: 12px; }
 .result-screen .question-card > .btn { min-height: 44px; height: auto; white-space: normal; }
 .work-screen summary { min-height: 44px; padding: 12px 0; cursor: pointer; }
+.quick-item .work-field { display: grid; gap: 6px; }
+.quick-item .quick-skip { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; font-size: 14px; text-align: left; }
+.quick-item .quick-skip input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; }

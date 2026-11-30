@@ -24,3 +24,30 @@ export function cropBox(box?: [number, number, number, number]): [number, number
   const left = Math.max(0, x - 15), top = Math.max(0, y - 12);
   return [left, top, Math.min(1000, right + 15) - left, Math.min(1000, bottom + 12) - top];
 }
+
+/** Initial editable text per source line: the shown reading when it splits per line, else the line text. */
+export function initialTexts(question: WorkQuestion, lines: WorkLine[]): Record<number, string> {
+  const sources = question.lines.flatMap((index) => lines.filter((line) => line.index === index));
+  const shown = question.shownText.split('\n');
+  return Object.fromEntries(sources.map((line, i) => [line.index, question.reason === 'missing' ? '' : shown.length === sources.length ? shown[i] ?? line.text : line.text]));
+}
+
+/** Questions a reader can settle by looking at the crop and the text: uncertain readings and not-understood lines. */
+export function quickReviewQuestions(questions: WorkQuestion[]): WorkQuestion[] {
+  return questions.filter((q) => (q.kind === 'reading' || q.kind === 'unparsed') && q.reason !== 'missing');
+}
+
+export interface QuickItem { question: WorkQuestion; texts: Record<number, string>; initial: Record<number, string>; skip: boolean }
+
+/**
+ * One batch of answers for the quick-review screen. An uncertain reading left as shown is confirmed as read;
+ * a not-understood line is answered only when the user corrected its text or marked it as not part of the solution.
+ */
+export function quickAnswers(items: QuickItem[]): WorkAnswer[] {
+  return items.flatMap(({ question, texts, initial, skip }): WorkAnswer[] => {
+    if (skip) return question.lines.map((line) => ({ line, skip: true }));
+    if (question.lines.some((line) => !texts[line]?.trim())) return [];
+    const changed = question.lines.some((line) => (texts[line] ?? '').trim() !== (initial[line] ?? '').trim());
+    return question.kind === 'reading' || changed ? textAnswers(question, texts) : [];
+  });
+}

@@ -37,5 +37,7 @@ export type SessionEvent =
   | { type: 'work_photos'; photos: PhotoRef[] }
   /** complete=false checkpoints a page while more pages are being read; omitted means final reading. */
   | { type: 'work_read'; lines: WorkLine[]; ms: number; complete?: boolean }
-  | { type: 'work_answer'; answer: WorkAnswer } | { type: 'manual_work'; lines: string[] }
+  | { type: 'work_answer'; answer: WorkAnswer }
+  /** Several answers from one quick-review screen, applied together and graded once. */
+  | { type: 'work_answers'; answers: WorkAnswer[] } | { type: 'manual_work'; lines: string[] }
   | { type: 'review_ack' } | { type: 'retake'; target: 'problem' | 'work' } | { type: 'reset' };
