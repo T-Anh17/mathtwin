@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "allowedRoot": "D:/work_place/mathtwin-real-dev",
+  "selection": "Fixed before OCR measurement; val covers postman, Hamilton, Euler, shortest_path and TSP. Only five task families occur in these 21 pairs.",
+  "trainDev": ["real-01", "real-05", "real-09", "real-11", "real-13", "real-15", "real-17", "real-19", "real-21", "real-25", "real-27", "real-29", "real-31", "real-37", "real-39"],
+  "valDev": ["real-03", "real-07", "real-23", "real-33", "real-35", "real-41"]
+}
