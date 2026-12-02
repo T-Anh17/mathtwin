@@ -5,6 +5,7 @@ import { graphDrawing, sessionGraphLayout, solutionGraph } from './flow/graph.js
 import { solutionView } from './flow/view.js';
 import { solutionVi as m } from './solution.vi.js';
 import { sessionVi } from './flow/messages.vi.js';
+import { entryVi } from './entry.vi.js';
 import { Actions, Topbar } from './product-ui.js';
 import './solution.css';
 
@@ -46,8 +47,8 @@ export function WorkEntryChoices({ busy, onWork, onBack }: { busy: boolean; onWo
   </div>;
 }
 
-export function SolutionScreen({ session: s, busy, onBack, onWork }: {
-  session: Session; busy: boolean; onBack: () => void; onWork: (source: 'photo' | 'manual') => void;
+export function SolutionScreen({ session: s, busy, onBack, onWork, onEditProblem }: {
+  session: Session; busy: boolean; onBack: () => void; onWork: (source: 'photo' | 'manual') => void; onEditProblem?: () => void;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -58,6 +59,7 @@ export function SolutionScreen({ session: s, busy, onBack, onWork }: {
   return <div className="screen solution-screen" data-stage="solution"><Topbar title={sessionVi.stages.solution} onBack={onBack}/>
     <div className="content">
       <h2 className="section-title">{m.title} · {sessionVi.tasks[s.spec.task.type]}</h2>
+      {onEditProblem && <button className="btn btn-ghost" disabled={busy} onClick={onEditProblem}>{entryVi.editProblem}</button>}
       <section className="card"><h3 className="section-title">{m.answer}</h3><p className="math solution-answer">{data.answer}</p></section>
       <div className="card"><SolutionGraph graph={solutionGraph(s.spec, s.solution)} {...(layout ? { layout } : {})} highlight={step?.highlight ?? {}}/>
         <p className="text-xs muted">{m.tap}</p><p className="text-sm" role="status">{selected === null ? m.answer : m.step(selected)}</p></div>

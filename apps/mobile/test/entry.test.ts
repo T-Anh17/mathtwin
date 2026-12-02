@@ -30,6 +30,7 @@ import { ProblemEntryScreen } from '../src/ProblemEntryScreen.js';
 import { ProblemConfirmScreen } from '../src/ProblemConfirmScreen.js';
 import { ProblemFlowScreen } from '../src/ProblemFlowScreen.js';
 import { SessionScreen } from '../src/SessionScreen.js';
+import { SolutionScreen } from '../src/SolutionScreen.js';
 import { EntryTaskForm } from '../src/EntryTaskForm.js';
 import { GraphEditScreen } from '../src/GraphEditScreen.js';
 import { createSession, sessionReducer } from '../src/flow/sessionReducer.js';
@@ -161,7 +162,7 @@ it('reopens a persisted historical spec through SessionScreen with filled text a
   await storage.sessions.put(saved);
   const restored = (await storage.sessions.get(saved.id))!;
   const render = () => screen(() => SessionScreen({ session: restored, resumed: true, busy: false, onBack: () => {}, onEvent: () => {} }));
-  button(render(), m.editProblem).onClick();
+  propsOf(render(), SolutionScreen).onEditProblem!();
   const flow = propsOf(render(), ProblemFlowScreen);
   expect(flow.session.spec).toEqual(triangle);
   hooks.slots = [];

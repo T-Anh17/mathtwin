@@ -23,10 +23,13 @@ export function SessionScreen({ session: s, busy, onEvent, onBack, resumed = fal
       await onEvent(event);
       if (event.type === 'manual_spec' || event.type === 'spec_confirmed') setEditingProblem(false);
     }} onBack={editingProblem ? () => setEditingProblem(false) : onBack} developerMode={developerMode} {...reading}/>
-    : s.stage === 'solution' ? <SolutionScreen session={s} busy={busy} onBack={onBack}
+    : s.stage === 'solution' ? <SolutionScreen session={s} busy={busy} onBack={onBack} onEditProblem={() => setEditingProblem(true)}
       onWork={(source) => { void Promise.resolve(onEvent({ type: 'work_capture', source })).catch(() => {}); }}/>
     : <WorkFlowScreen session={s} busy={busy} onEvent={onEvent} onBack={onBack} {...reading}/>;
   return <>{resumed && <p className="banner" role="status">{settingsVi.resumed}</p>}
-    {!entering && !editingProblem && s.spec && <button className="btn btn-ghost" disabled={busy} onClick={() => setEditingProblem(true)}>{entryVi.editProblem}</button>}
-    {screen}{developerMode && !s.quickPhoto && <SessionTimings timings={s.timings}/>}</>;
+    {screen}
+    {/* Work screens own their top bar; the problem edit entry sits below their content. */}
+    {!entering && !editingProblem && s.stage !== 'solution' && s.spec && <div className="content"><button className="btn btn-ghost btn-block" disabled={busy}
+      onClick={() => setEditingProblem(true)}>{entryVi.editProblem}</button></div>}
+    {developerMode && !s.quickPhoto && <SessionTimings timings={s.timings}/>}</>;
 }
