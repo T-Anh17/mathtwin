@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import type { Session, SessionEvent } from './flow/types.js';
 import type { PhotoStore } from './flow/store.js';
 import type { Readers } from './flow/reading.js';
@@ -9,15 +9,16 @@ import { SessionTimings } from './SessionTimings.js';
 import { settingsVi } from './settings.vi.js';
 
 /** Stage-driven resume surface for persisted problem and work flows. */
-export function SessionScreen({ session: s, busy, onEvent, onBack, resumed = false, ...reading }: {
+export function SessionScreen({ session: s, busy, onEvent, onBack, resumed = false, developerMode = false, ...reading }: {
   session: Session; busy: boolean; onEvent: (event: SessionEvent) => void | Promise<void>; onBack: () => void;
   photoStore?: PhotoStore; readers?: Readers; readerReady?: boolean; preview?: boolean; onSettings?: () => void;
-  resumed?: boolean;
+  resumed?: boolean; developerMode?: boolean;
 }) {
+  useEffect(() => { if (s.quickPhoto) window.scrollTo(0, 0); }, [s.quickPhoto, s.stage]);
   const screen = ['problem_capture', 'problem_reading', 'problem_confirm'].includes(s.stage) ? <ProblemFlowScreen
-    session={s} busy={busy} onEvent={onEvent} onBack={onBack} {...reading}/>
+    session={s} busy={busy} onEvent={onEvent} onBack={onBack} developerMode={developerMode} {...reading}/>
     : s.stage === 'solution' ? <SolutionScreen session={s} busy={busy} onBack={onBack}
       onWork={(source) => { void Promise.resolve(onEvent({ type: 'work_capture', source })).catch(() => {}); }}/>
     : <WorkFlowScreen session={s} busy={busy} onEvent={onEvent} onBack={onBack} {...reading}/>;
-  return <>{resumed && <p className="banner" role="status">{settingsVi.resumed}</p>}{screen}<SessionTimings timings={s.timings}/></>;
+  return <>{resumed && <p className="banner" role="status">{settingsVi.resumed}</p>}{screen}{developerMode && !s.quickPhoto && <SessionTimings timings={s.timings}/>}</>;
 }

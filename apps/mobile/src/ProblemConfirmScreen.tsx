@@ -12,7 +12,8 @@ import { confirmationQuestions, confirmationValue, confirmProblem, initialProble
 import { decodeImage } from './images.js';
 import { problemVi as m, confirmationQuestionText, confirmationCandidateText, suggestionParameters } from './problem.vi.js';
 import { sessionVi } from './flow/messages.vi.js';
-import type { GraphLayout } from './flow/types.js';
+import type { GraphLayout, ProblemDestination } from './flow/types.js';
+import { graphLabels } from './graph-labels.vi.js';
 
 export interface ProblemPhoto { image: string; width: number; height: number }
 function hasBlankRequiredTaskParameter(task: ProblemSpec['task']): boolean {
@@ -29,10 +30,12 @@ function GraphReadPreview({ spec }: { spec: ProblemSpec }) {
     {editor.vertices.map((v) => <g key={v.key}><circle cx={v.x * 400} cy={v.y * 400} r="17"/><text x={v.x * 400} y={v.y * 400 + 5}>{v.label}</text></g>)}
   </svg>;
 }
-export function ProblemConfirmScreen({ outcome, pages = [], photos, manual, busy, runner, readerReady = false, onReadRequest, onSettings, onBack, onDone }: {
+export function ProblemConfirmScreen({ outcome, pages = [], photos, manual, busy, runner, readerReady = false,
+  quickPhoto = false, samePhoto = false, developerMode = false, onEditPhotos, onReadRequest, onSettings, onBack, onDone }: {
   outcome?: ReadOutcome; pages?: ProblemPageRead[]; photos: ProblemPhoto[]; manual: boolean; busy: boolean;
+  quickPhoto?: boolean; samePhoto?: boolean; onEditPhotos?: () => void; developerMode?: boolean;
   runner: FigureDraftRunner; readerReady?: boolean; onReadRequest?: () => void; onSettings?: () => void;
-  onBack: () => void; onDone: (spec: ProblemSpec, layout?: GraphLayout) => void;
+  onBack: () => void; onDone: (spec: ProblemSpec, layout?: GraphLayout, next?: ProblemDestination) => void;
 }) {
   const [spec, setSpec] = useState(() => initialProblem(outcome));
   const [editing, setEditing] = useState<EditorGraph | null>(null);
@@ -44,6 +47,7 @@ export function ProblemConfirmScreen({ outcome, pages = [], photos, manual, busy
   const [error, setError] = useState('');
   const [edited, setEdited] = useState(false);
   const [confirmRead, setConfirmRead] = useState(false);
+  const [editTask, setEditTask] = useState(false);
   const suggestion = outcome ? taskSuggestion(outcome) : null;
   const canAcceptSuggestion = Boolean(suggestion?.task) && !taskReviewed && !hasBlankRequiredTaskParameter(spec.task);
   const questions = confirmationQuestions({ ...(outcome ?? { graph: null, graphUncertain: [], drafts: [], issues: [], usage: { engine: '', passes: 0, latencyMs: 0 } }), spec });
@@ -59,17 +63,22 @@ export function ProblemConfirmScreen({ outcome, pages = [], photos, manual, busy
     } catch { setError(m.invalid); }
   };
   if (editing) return <GraphEditScreen initial={editing} photo={photos[photoPage]?.image ?? null}
+    developerMode={developerMode}
     {...(graphLayout ? { initialAspect: graphLayout.aspect } : {})}
     runner={runner} decode={async (data) => (await decodeImage(data)).original}
     onBack={() => setEditing(null)} onDone={(graph, layout) => { setSpec(replaceGraph(spec, graph)); setGraphLayout(layout); setGraphReviewed(true); setEdited(true); setEditing(null); }}/ >;
-  const submit = () => {
+  const submit = (next?: ProblemDestination) => {
     try {
       if (!taskReviewed || (!graphReviewed && spec.task.type !== 'degree_sequence')) throw new Error(m.noSpec);
       if (!spec.graph.vertices.length && spec.task.type !== 'degree_sequence') throw new Error(m.noGraph);
-      onDone(confirmProblem(spec, {}), graphLayout); setError('');
+      onDone(confirmProblem(spec, {}), graphLayout, next); setError('');
     } catch (e) { setError(e instanceof Error ? e.message : m.invalid); }
   };
-  return <div className="screen"><Topbar title={manual ? m.manual : m.confirm} onBack={onBack}/><div className="content">
+  const readyToConfirm = taskReviewed && (graphReviewed || spec.task.type === 'degree_sequence');
+  const disabled = busy || questions.length > 0 || (quickPhoto && !readyToConfirm);
+  const compactTask = quickPhoto && !manual && taskReviewed && !editTask
+    && !['degree', 'degree_sequence', 'statements'].includes(spec.task.type);
+  return <div className="screen"><Topbar title={manual ? m.manual : quickPhoto ? m.checkTitle : m.confirm} onBack={onBack}/><div className="content">
     {!manual && !outcome?.spec && <p role="status">{m.noSpec}</p>}
     {outcome?.issues.map((issue, i) => <p role="status" key={i}>{issue.message}</p>)}
     {outcome?.drafts.map((draft, i) => draft.question?.rawText && <p className="card" key={i}>{draft.question.rawText}</p>)}
@@ -79,7 +88,7 @@ export function ProblemConfirmScreen({ outcome, pages = [], photos, manual, busy
     <div className="problem-comparison"><div>{photos.map((photo, page) => <button className="problem-photo" key={page} onClick={() => setPhotoPage(page)} aria-label={m.page(page)} aria-pressed={photoPage === page}>
       <img src={photo.image} alt={m.source}/><span>{m.page(page)}</span></button>)}</div>
       <div className="card"><GraphReadPreview spec={spec}/><button className="btn btn-outline btn-block" onClick={() => setEditing(editorFromGraph(spec.graph, graphLayout))}>{m.edit}</button></div></div>
-    {pages.some((p) => p.figure?.vertices.length) && <div className="card"><p>{m.draftNote}</p>{pages.filter((p) => p.figure?.vertices.length).map((p) =>
+    {developerMode && pages.some((p) => p.figure?.vertices.length) && <div className="card"><p>{m.draftNote}</p>{pages.filter((p) => p.figure?.vertices.length).map((p) =>
       <button key={p.page} className="btn btn-outline btn-block" onClick={() => { setPhotoPage(p.page); setEditing(fromDraft(p.figure!)); }}>{m.draft} · {m.page(p.page)}</button>)}</div>}
     {questions.map((q) => <section className="card question-card" key={q.item}>
       <h2 className="section-title">{confirmationQuestionText(spec, q.item)}</h2>
@@ -91,8 +100,12 @@ export function ProblemConfirmScreen({ outcome, pages = [], photos, manual, busy
       <label>{m.other}<input value={inputs[q.item] ?? ''} onChange={(e) => setInputs({ ...inputs, [q.item]: e.target.value })}/></label>
       <button className="btn btn-outline" disabled={!inputs[q.item]?.trim()} onClick={() => answer(q.item, confirmationValue(inputs[q.item] ?? ''))}>{m.answer}</button>
     </section>)}
-    <ProblemForm spec={spec} taskReviewed={taskReviewed} onChange={(next) => { setSpec(replaceSuggestedFields(next)); setEdited(true); }} onTaskEdited={() => { setTaskReviewed(true); setEdited(true); }}/>
-    {onReadRequest && photos.length > 0 && <section className="card">
+    {compactTask ? <section className="card">
+      <p>{sessionVi.tasks[spec.task.type]}{graphLabels(spec.graph).text(suggestionParameters(spec.task))} · {m.formats[spec.questionFormat]}</p>
+      <button className="btn btn-outline" disabled={busy} onClick={() => setEditTask(true)}>{m.editTask}</button>
+    </section> : <ProblemForm spec={spec} taskReviewed={taskReviewed}
+      onChange={(next) => { setSpec(replaceSuggestedFields(next)); setEdited(true); }} onTaskEdited={() => { setTaskReviewed(true); setEdited(true); }}/>}
+    {developerMode && onReadRequest && photos.length > 0 && <section className="card">
       <button className="btn btn-outline btn-block" disabled={!readerReady || busy} onClick={() => {
         if (edited) setConfirmRead(true); else onReadRequest();
       }}>{m.machineRead}</button>
@@ -103,6 +116,11 @@ export function ProblemConfirmScreen({ outcome, pages = [], photos, manual, busy
         <button className="btn btn-outline" onClick={() => setConfirmRead(false)}>{m.replaceReadBack}</button>
       </div></div>}
     </section>}
+    {onEditPhotos && <button className="btn btn-ghost" disabled={busy} onClick={onEditPhotos}>{m.editPhotos}</button>}
     {error && <div role="alert" className="banner banner-error">{error}</div>}
-    </div><Actions><button className="btn btn-primary btn-block" disabled={busy || questions.length > 0} onClick={submit}>{m.done}</button></Actions></div>;
+    </div><Actions>{quickPhoto ? <div className="photo-confirm-actions">
+      {samePhoto && <button className="btn btn-primary btn-block" disabled={disabled} onClick={() => submit('same_photo')}>{m.gradeCombined}</button>}
+      <button className={`btn ${samePhoto ? 'btn-outline' : 'btn-primary'} btn-block`} disabled={disabled} onClick={() => submit('work')}>{m.gradeSeparate}</button>
+      <button className="btn btn-ghost btn-block" disabled={disabled} onClick={() => submit()}>{m.solutionOnly}</button>
+    </div> : <button className="btn btn-primary btn-block" disabled={disabled} onClick={() => submit()}>{m.done}</button>}</Actions></div>;
 }

@@ -1,4 +1,6 @@
 export const settingsVi = {
+  developerMode: 'Chế độ nhà phát triển',
+  resumeGrading: 'Quay lại bài đang chấm',
   models: 'Bộ đọc trên máy', b: 'B · Qwen3-VL-2B · đọc ảnh đề', h: 'Đọc chữ viết tay',
   enableProblemReader: 'Bật bộ đọc ảnh đề', importModel: 'Nhập từ bộ nhớ máy',
   wasm: 'WASM · xử lý trên máy',

@@ -11,4 +11,5 @@
 .problem-graph circle { fill: var(--surface); stroke: var(--foreground); stroke-width: 2; }
 .problem-graph text { fill: var(--foreground); text-anchor: middle; font-size: 18px; }
 .problem-crop { display: block; width: 100%; max-height: 260px; }
+.photo-confirm-actions { display: grid; gap: 8px; width: 100%; }
 @media (max-width: 380px) { .problem-comparison { grid-template-columns: 1fr; } }

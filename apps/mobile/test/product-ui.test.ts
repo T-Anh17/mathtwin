@@ -10,9 +10,11 @@ import { ConfirmScreen } from '../src/ConfirmScreen.js';
 import { ResultScreen } from '../src/ResultScreen.js';
 import { HistoryScreen, SettingsScreen } from '../src/SecondaryScreens.js';
 import { Logo } from '../src/Logo.js';
-import { emptyProductActions as actions, sampleConfirmation, sampleCorrect, sampleHistory, sampleInsufficient, samplePending, sampleReader, sampleWrong } from '../src/sample-data.js';
+import { emptyProductActions as actions, sampleConfirmation, sampleCorrect, sampleHistory, sampleInsufficient, samplePending, sampleWrong } from '../src/sample-data.js';
 import { productVi as m } from '../src/product-messages.vi.js';
 import { settingsVi } from '../src/settings.vi.js';
+import { problemVi } from '../src/problem.vi.js';
+import { resultVi } from '../src/result.vi.js';
 import type { ScreenState } from '../src/product-types.js';
 import type { ResultProps } from '../src/ResultScreen.js';
 
@@ -20,8 +22,8 @@ const noop = () => {};
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const source = join(root, 'apps/mobile/src');
 const read = (file: string) => readFileSync(join(root, file), 'utf8').replaceAll('\r\n', '\n');
-const home = (state: ScreenState, ready = true) => renderToStaticMarkup(createElement(HomeScreen, {
-  state, reader: { ...sampleReader, ready }, history: sampleHistory, actions, onNavigate: noop, onOpenHistory: noop,
+const home = (state: ScreenState) => renderToStaticMarkup(createElement(HomeScreen, {
+  state, history: sampleHistory, actions, onPhotos: noop, onNavigate: noop, onOpenHistory: noop,
 }));
 const confirm = (state: ScreenState) => renderToStaticMarkup(createElement(ConfirmScreen, { state, data: sampleConfirmation, actions, onBack: noop }));
 const renderResult = (props: ResultProps) => renderToStaticMarkup(createElement(ResultScreen, props));
@@ -34,7 +36,7 @@ describe('UI-1 · 3 màn × 4 trạng thái wireframe', () => {
   for (const state of states) {
     it(`Trang chủ A · ${state}`, () => {
       const html = home(state);
-      expect(html).toContain(state === 'dang-tai' ? m.loading.title : state === 'rong' ? m.noHistory : state === 'loi' ? m.downloadReader : m.heroTitle);
+      expect(html).toContain(state === 'dang-tai' ? m.loading.title : state === 'rong' ? m.noHistory : m.heroTitle);
     });
     it(`Xác nhận B · ${state}`, () => {
       const html = confirm(state);
@@ -52,6 +54,7 @@ describe('Nội dung và các điểm nối', () => {
     const html = result('du-lieu');
     expect(html).toContain('Sai ở bước 4');
     expect(html).toContain(sampleWrong.correction!);
+    expect(html.indexOf(resultVi.fix)).toBeLessThan(html.indexOf(resultVi.details));
     const other = renderResult({ state: 'du-lieu', data: { ...sampleWrong, firstErrorStep: 6, correction: 'Kết quả đúng là 11.' }, actions, onBack: noop });
     expect(other).toContain('Sai ở bước 6');
     expect(other).toContain('Kết quả đúng là 11.');
@@ -62,22 +65,24 @@ describe('Nội dung và các điểm nối', () => {
     expect(html).toContain('class="option math" aria-pressed="true">1</button>');
     expect(html).toContain('class="option math">7</button>');
   });
-  it('khóa Chụp bài và hiện Tải bộ đọc bài khi chưa tải', () => {
-    const html = home('du-lieu', false);
-    expect(html).toMatch(/class="btn btn-hero btn-block" disabled=""/);
-    expect(html).toContain('Tải bộ đọc bài');
-    expect(html).toContain(m.missingReader);
+  it('cho chọn ảnh ngay, không đòi model ở Trang chủ', () => {
+    const html = home('du-lieu');
+    expect(html).toMatch(/class="btn btn-hero btn-block">/);
+    expect(html).toContain(problemVi.takePhoto);
+    expect(html).toContain(m.upload);
+    expect(html).not.toContain(m.downloadReader);
+    expect(html).not.toContain(m.missingReader);
   });
   it('đúng tọa độ cắt và khoanh trên ảnh mẫu', () => {
     const question = confirm('du-lieu');
     expect(question).toContain('background-size:330% auto;background-position:72% 41%');
     expect(question).toContain('left:40%;top:30%;width:22%;height:40%');
   });
-  it('Lịch sử có đủ bốn kết quả và Cài đặt có trạng thái/dung lượng + màn Đo', () => {
+  it('Lịch sử có đủ bốn kết quả và Cài đặt thường chỉ có bộ đọc chữ viết tay', () => {
     const html = renderToStaticMarkup(createElement(HistoryScreen, { history: sampleHistory, onNavigate: noop, onOpenHistory: noop }));
     for (const row of sampleHistory) expect(html).toContain(m.verdictLabels[row.verdict]);
     const settings = renderToStaticMarkup(createElement(SettingsScreen, { onNavigate: noop, onBenchmark: noop }));
-    expect(settings).toContain(m.notDownloaded); expect(settings).toContain(settingsVi.sha); expect(settings).toContain(m.benchmark);
+    expect(settings).toContain(m.notDownloaded); expect(settings).toContain(settingsVi.h); expect(settings).not.toContain(m.benchmark);
   });
   it('kết quả chưa chắc dùng đúng màn hỏi xác nhận, không kết luận sai', () => {
     const html = renderResult({ state: 'du-lieu', data: samplePending, actions, onBack: noop });

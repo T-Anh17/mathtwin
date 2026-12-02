@@ -7,13 +7,15 @@ import { SessionScreen } from './SessionScreen.js';
 import { Topbar } from './product-ui.js';
 import { productVi as m } from './product-messages.vi.js';
 import { sessionVi } from './flow/messages.vi.js';
+import { readingError } from './flow/reading-error.vi.js';
+import { isAborted, savePhoto } from './capture.js';
 import { createSession } from './flow/sessionReducer.js';
 import { runSessionEvent } from './session-runner.js';
 import { DemoScreen } from './DemoScreen.js';
 import { historyItem } from './flow/history.js';
 import { createIndexedDBStorage } from './storage/indexeddb.js';
 import { mobile } from './native.js';
-import type { Session, SessionEvent } from './flow/types.js';
+import type { PhotoRef, Session, SessionEvent } from './flow/types.js';
 import type { SessionStore, PhotoStore, StorageUsage } from './flow/store.js';
 import type { Readers } from './flow/reading.js';
 import { nativeProblemReaders } from './problem-readers.js';
@@ -21,6 +23,7 @@ import { previewReaders } from './preview-readers.js';
 import { problemVi } from './problem.vi.js';
 import type { HistoryItem, ReaderStatus, Tab } from './product-types.js';
 import manifest from '../../../tools/models/manifest.json';
+import { readDeveloperMode, writeDeveloperMode } from './developer-mode.js';
 
 type Page = Tab | 'session' | 'benchmark' | 'demo';
 const handwrittenBytes = manifest.files.filter((file) => file.model === 'h').reduce((bytes, file) => bytes + file.bytes, 0);
@@ -41,6 +44,9 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
   const [reader, setReader] = useState<ReaderStatus>({ ready: preview || !!injectedReaders, size: sessionVi.readerBytes(handwrittenBytes) });
   const [problemReady, setProblemReady] = useState(preview || !!injectedReaders);
   const [problemReaderEnabled, setProblemReaderEnabled] = useState(false);
+  const [developerMode, setDeveloperMode] = useState(readDeveloperMode);
+  const [resumeFromSettings, setResumeFromSettings] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -67,18 +73,38 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
     try { await action(); } catch { setError(true); }
     finally { locked.current = false; setBusy(false); }
   };
-  const start = (source: Session['specSource']) => void run(async () => {
-    const next = { ...createSession(crypto.randomUUID(), new Date().toISOString()), specSource: source };
-    await store.put(next); await refresh();
+  const openNew = (next: Session) => {
     activeSession.current = next; setSession(next); setResumed(false); setReturnPage('home'); setPage('session');
+  };
+  const newSession = () => createSession(crypto.randomUUID(), new Date().toISOString());
+  const startManual = () => void run(async () => {
+    setPhotoError('');
+    const next = { ...newSession(), specSource: 'manual' as const };
+    await store.put(next); openNew(next);
+  });
+  const startPhotos = (loaders: (() => Promise<string>)[]) => void run(async () => {
+    setPhotoError('');
+    const refs: PhotoRef[] = [];
+    try {
+      for (const load of loaders) refs.push(await savePhoto(photos, await load(), refs.length));
+    } catch (error) {
+      await Promise.all(refs.map((photo) => photos.remove(photo.id)));
+      if (!isAborted(error)) setPhotoError(readingError(error));
+      return;
+    }
+    if (!refs.length) return;
+    const next = runSessionEvent({ ...newSession(), quickPhoto: true }, { type: 'problem_photos', photos: refs });
+    try { await store.put(next); }
+    catch (error) { await Promise.all(refs.map((photo) => photos.remove(photo.id))); throw error; }
+    openNew(next);
   });
   const dispatch = async (event: SessionEvent): Promise<void> => {
+    if (!activeSession.current || activeSession.current.id !== session?.id || locked.current) throw new Error(sessionVi.storageError);
     if (event.type === 'problem_read_request') setProblemReaderEnabled(true);
-    if (!activeSession.current || locked.current) throw new Error(sessionVi.storageError);
     locked.current = true; setBusy(true);
     try {
       const next = runSessionEvent(activeSession.current, event);
-      await store.put(next); activeSession.current = next; setSession(next); await refresh();
+      await store.put(next); activeSession.current = next; setSession(next);
     } catch (e) { setError(true); throw e; }
     finally { locked.current = false; setBusy(false); }
   };
@@ -92,25 +118,34 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
     if (session?.id === item.id) { activeSession.current = null; setSession(null); }
     await refresh();
   });
+  const navigate = (tab: Tab) => { setResumeFromSettings(false); setPage(tab); };
   const actions = {
-    onCapture: () => start('photo'), onManualInput: () => start('manual'), onDownloadReader: () => setPage('settings'),
+    onManualInput: startManual,
     onCancel: () => setPage('home'),
   };
   return <div className="product-app" aria-busy={busy}>
     {preview && page === 'home' && <p className="banner" role="status">{problemVi.preview}</p>}
+    {page === 'home' && photoError && <p className="banner banner-error" role="alert">{photoError}</p>}
     {error && <div className="card" role="alert">{sessionVi.storageError}<button className="btn btn-outline" disabled={busy} onClick={() => void run(refresh)}>{sessionVi.retry}</button></div>}
-    {page === 'home' && <HomeScreen state={history.length ? 'du-lieu' : 'rong'} reader={reader} history={history} actions={actions} onNavigate={setPage} onOpenHistory={openHistory} onRemove={remove}/>}
+    {page === 'home' && <HomeScreen state={history.length ? 'du-lieu' : 'rong'} history={history}
+      actions={actions} onPhotos={startPhotos} busy={busy} onNavigate={navigate} onOpenHistory={openHistory} onRemove={remove}/>}
     {page === 'history' && <HistoryScreen history={history} onNavigate={setPage} onOpenHistory={openHistory} onRemove={remove}/>}
-    {page === 'settings' && <SettingsScreen onNavigate={setPage} onBenchmark={() => setPage('benchmark')} onDemo={() => setPage('demo')} busy={busy}
+    {page === 'settings' && <SettingsScreen onNavigate={navigate} onBenchmark={() => setPage('benchmark')} onDemo={() => setPage('demo')} busy={busy}
+      {...(resumeFromSettings && session ? { onResume: () => setPage('session') } : {})}
       problemReaderEnabled={problemReaderEnabled} onProblemReaderEnabled={setProblemReaderEnabled}
+      developerMode={developerMode} onDeveloperMode={(enabled) => {
+        writeDeveloperMode(enabled); setDeveloperMode(enabled);
+        if (!enabled) { setProblemReaderEnabled(false); setPage('settings'); }
+      }}
       {...(usage ? { usage } : {})} {...(!preview ? { modelApi: mobile } : {})}
       onClear={async () => {
         await store.clear(); activeSession.current = null; setSession(null); await refresh(); setUsage(await store.usage());
       }}/>}
     {page === 'session' && session && <SessionScreen key={session.id} session={session} resumed={resumed} busy={busy} onEvent={dispatch} onBack={() => setPage(returnPage)}
+      developerMode={developerMode}
       photoStore={photos} readers={readers} readerReady={preview || !!injectedReaders || (session.stage.startsWith('problem_') ? problemReady : reader.ready)} preview={preview}
-      onSettings={() => { if (session.stage.startsWith('problem_')) setProblemReaderEnabled(true); setPage('settings'); }}/>}
-    {page === 'benchmark' && <div><Topbar title={m.benchmark} onBack={() => setPage('settings')}/><BenchmarkScreen/></div>}
-    {page === 'demo' && <DemoScreen onBack={() => setPage('settings')}/>}
+      onSettings={() => { if (developerMode && session.stage.startsWith('problem_')) setProblemReaderEnabled(true); setResumeFromSettings(true); setPage('settings'); }}/>}
+    {developerMode && page === 'benchmark' && <div><Topbar title={m.benchmark} onBack={() => setPage('settings')}/><BenchmarkScreen/></div>}
+    {developerMode && page === 'demo' && <DemoScreen onBack={() => setPage('settings')}/>}
   </div>;
 }

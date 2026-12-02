@@ -10,6 +10,8 @@ import { createSession, sessionReducer as reduce } from '../src/flow/sessionRedu
 import type { Session, SessionEvent, Stage } from '../src/flow/types.js';
 import { SessionScreen } from '../src/SessionScreen.js';
 import { sessionVi } from '../src/flow/messages.vi.js';
+import { problemVi } from '../src/problem.vi.js';
+import { workVi } from '../src/work.vi.js';
 
 const spec: ProblemSpec = { graph: { directed: false, vertices: [{ id: 'A', label: 'A' }, { id: 'B', label: 'B' }],
   edges: [{ id: 'e1', u: 'A', v: 'B' }] }, task: { type: 'elements' }, questionFormat: 'tu_luan' };
@@ -36,6 +38,38 @@ function freeze(value: unknown): void {
 }
 
 describe('4.1 session reducer', () => {
+  it('enters confirmation directly from photos and can still show only the solution', () => {
+    const stop = reduce({ ...fresh(), quickPhoto: true }, { type: 'problem_photos', photos: [photo] });
+    expect(stop.stage).toBe('problem_confirm');
+    expect(stop.solution).toBeUndefined();
+    expect(stop.quickPhoto).toBe(true);
+    expect(reduce(stop, { type: 'problem_capture', photos: stop.problemPhotos }).quickPhoto).toBe(true);
+    const confirm = stop;
+    const html = renderToStaticMarkup(createElement(SessionScreen, { session: confirm, busy: false, onEvent: () => {}, onBack: () => {} }));
+    for (const label of [problemVi.gradeCombined, problemVi.gradeSeparate, problemVi.solutionOnly]) expect(html).toContain(label);
+    expect(reduce(confirm, { type: 'spec_confirmed', spec }).stage).toBe('solution');
+    expect(reduce(confirm, { type: 'spec_confirmed', spec: { ...spec, uncertain: [{ item: 'graph', candidates: [] }] }, next: 'same_photo' })).toEqual(confirm);
+  });
+  it.each(['work', 'same_photo'] as const)('goes straight to photo grading with %s and keeps the review gates', (next) => {
+    const work = reduce({ ...stages().problem_confirm, quickPhoto: true }, { type: 'spec_confirmed', spec, next });
+    expect(work.specConfirmed).toBe(true);
+    expect(work.workGrade).toBeUndefined();
+    if (next === 'work') {
+      expect(work.stage).toBe('work_capture');
+      const html = renderToStaticMarkup(createElement(SessionScreen, { session: work, busy: false, onEvent: () => {}, onBack: () => {} }));
+      expect(html).toContain(workVi.choose);
+      expect(html).not.toContain(`>${workVi.read}</button>`);
+    } else {
+      expect(work.stage).toBe('work_reading');
+      expect(work.workPhotos).toEqual([photo]);
+    }
+    const reading = next === 'same_photo' ? work : reduce(work, { type: 'work_photos', photos: [workPhoto] });
+    const correct = reduce(reading, { type: 'work_read', lines: [line()], ms: 20 });
+    expect(correct.workGrade?.result.verdict).toBe('CAN_XAC_NHAN');
+    expect(reduce(correct, { type: 'review_ack' }).workGrade?.result.verdict).toBe('DUNG');
+    const wrong = reduce(reading, { type: 'work_read', lines: [line('Đồ thị có 9 đỉnh.')], ms: 20 });
+    expect(wrong.workGrade?.result).toMatchObject({ verdict: 'SAI', firstErrorStep: 1 });
+  });
   it('follows the full photo flow; a correct photo requires review_ack', () => {
     for (const [stage, session] of Object.entries(stages())) expect(session.stage).toBe(stage);
     const all = stages();
@@ -145,7 +179,8 @@ describe('4.1 session reducer', () => {
 describe('4.1 routing and isolation', () => {
   for (const stage of Object.keys(stages()) as Stage[]) it(`resumes the ${stage} screen from saved state`, () => {
     const html = renderToStaticMarkup(createElement(SessionScreen, { session: stages()[stage], busy: false, onEvent: () => {}, onBack: () => {} }));
-    expect(html).toContain(`data-stage="${stage}"`); expect(html).toContain(sessionVi.stages[stage]);
+    expect(html).toContain(`data-stage="${stage}"`);
+    if (stage !== 'problem_reading') expect(html).toContain(sessionVi.stages[stage]);
   });
   it('flow imports neither React, Capacitor nor platform adapters, directly or transitively through local files', () => {
     const root = new URL('../src/flow/', import.meta.url);

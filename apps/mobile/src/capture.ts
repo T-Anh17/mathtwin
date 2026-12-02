@@ -1,6 +1,13 @@
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { vi } from './messages.vi.js';
 import { mobile } from './native.js';
+import { decodeImage } from './images.js';
+import type { PhotoStore } from './flow/store.js';
+
+export function isAborted(error: unknown): boolean {
+  return typeof error === 'object' && error !== null
+    && ('code' in error && error.code === 'aborted' || 'name' in error && error.name === 'AbortError');
+}
 
 /** The system camera captures full still photos. Only a Base64 copy survives the native temporary file. */
 export async function captureImage(): Promise<string> {
@@ -9,6 +16,12 @@ export async function captureImage(): Promise<string> {
       quality: 95, correctOrientation: true, saveToGallery: false });
     if (!photo.base64String || photo.format !== 'jpeg') throw { code: 'image_invalid' };
     return `data:image/jpeg;base64,${photo.base64String}`;
+  } catch (error) {
+    // Capacitor's getPhoto rejects without a code when the system camera is dismissed.
+    const message = typeof error === 'string' ? error
+      : typeof error === 'object' && error !== null && 'message' in error ? error.message : undefined;
+    if (message === 'User cancelled photos app') throw { code: 'aborted' };
+    throw error;
   } finally { await mobile.cleanupCameraTempFiles(); }
 }
 
@@ -44,4 +57,12 @@ export function fileDataUrl(file: File): Promise<string> {
     const reader = new FileReader(); reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject({ code: 'image_invalid' });
     reader.onerror = () => reject({ code: 'image_invalid' }); reader.readAsDataURL(file);
   });
+}
+
+export async function savePhoto(store: PhotoStore, data: string, page: number) {
+  const { width, height } = (await decodeImage(data)).original;
+  const [header, content] = data.split(',');
+  const blob = new Blob([Uint8Array.from(atob(content!), (byte) => byte.charCodeAt(0))],
+    { type: header!.includes('image/png') ? 'image/png' : 'image/jpeg' });
+  return store.put(blob, { width, height, page });
 }

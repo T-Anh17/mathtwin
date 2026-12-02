@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { captureImage, fileDataUrl } from './capture.js';
+import { captureImage, fileDataUrl, isAborted } from './capture.js';
 import { decodeImage, rotateImageDataUrl } from './images.js';
 import { workerRunner } from './figure-suggest.js';
 import { ProblemConfirmScreen } from './ProblemConfirmScreen.js';
@@ -20,9 +20,9 @@ function blobOf(data: string): Blob {
   const parts = data.split(','), bytes = atob(parts[1]!);
   return new Blob([Uint8Array.from(bytes, (v) => v.charCodeAt(0))], { type: parts[0]!.includes('image/png') ? 'image/png' : 'image/jpeg' });
 }
-export function ProblemFlowScreen({ session: s, busy, photoStore, readers, readerReady = false, preview = false, onEvent, onBack, onSettings }: {
+export function ProblemFlowScreen({ session: s, busy, photoStore, readers, readerReady = false, preview = false, developerMode = false, onEvent, onBack, onSettings }: {
   session: Session; busy: boolean; photoStore?: PhotoStore; readers?: Readers; readerReady?: boolean; preview?: boolean;
-  onEvent: (event: SessionEvent) => void | Promise<void>; onBack: () => void; onSettings?: () => void;
+  onEvent: (event: SessionEvent) => void | Promise<void>; onBack: () => void; onSettings?: () => void; developerMode?: boolean;
 }) {
   const [photos, setPhotos] = useState<ProblemPhoto[]>([]);
   const [manual, setManual] = useState(s.specSource === 'manual');
@@ -41,7 +41,7 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
     return () => { live = false; };
   }, [photoKey, photoStore]);
   useEffect(() => {
-    if (!readers || !photoStore || !shouldReadProblem(s.stage, { manual, readerReady, available: true })) return;
+    if (!developerMode || !readers || !photoStore || !shouldReadProblem(s.stage, { manual, readerReady, available: true })) return;
     const controller = new AbortController(); abort.current = controller;
     let live = true;
     setWorking(true); setError('');
@@ -76,11 +76,11 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
     };
     void run();
     return () => { live = false; controller.abort(); };
-  }, [s.id, s.stage, manual, readers, photoStore, readerReady, attempt]);
+  }, [s.id, s.stage, manual, readers, photoStore, readerReady, attempt, developerMode]);
   const action = async (work: () => Promise<void>) => {
     if (working || busy) return;
     setWorking(true); setError('');
-    try { await work(); } catch (e) { setError(readingError(e)); } finally { setWorking(false); }
+    try { await work(); } catch (e) { if (!isAborted(e)) setError(readingError(e)); } finally { setWorking(false); }
   };
   const add = async (data: string) => {
     if (!photoStore) return;
@@ -104,21 +104,26 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
   const switchManual = () => { abort.current?.abort(); setWorking(false); setManual(true); };
   const banner = preview && <p className="banner" role="status">{m.preview}</p>;
   const retainedOutcome = s.problemRead;
-  const manualEntry = manual || !retainedOutcome;
+  const manualEntry = manual || !retainedOutcome || !developerMode && s.stage === 'problem_reading';
   const cancelReading = () => {
     abort.current?.abort(); setWorking(false);
     void Promise.resolve(onEvent({ type: 'problem_read_cancel' })).then(() => setError(settingsVi.cancelled)).catch(() => setError(m.failed));
   };
-  if (manual || s.stage === 'problem_confirm') return <div data-stage={s.stage}>{banner}<ProblemConfirmScreen
+  if (manual || s.stage === 'problem_confirm' || !developerMode && s.stage === 'problem_reading') return <div data-stage={s.stage}>{banner}<ProblemConfirmScreen
     {...(retainedOutcome ? { outcome: retainedOutcome } : {})} pages={retainedOutcome ? s.problemPages ?? [] : []} photos={photos} manual={manualEntry} busy={busy}
-    readerReady={readerReady} {...(onSettings ? { onSettings } : {})}
-    {...(s.stage === 'problem_confirm' && !retainedOutcome ? { onReadRequest: () => void Promise.resolve(onEvent({ type: 'problem_read_request' })).catch(() => setError(m.failed)) } : {})}
-    runner={readers?.figure ?? workerRunner} onBack={back} onDone={(spec, graphLayout) => {
-      void Promise.resolve(onEvent({ type: manualEntry ? 'manual_spec' : 'spec_confirmed', spec, ...(graphLayout ? { graphLayout } : {}) })).catch(() => setError(m.failed));
+    {...(s.quickPhoto ? { quickPhoto: true, samePhoto: s.problemPhotos.length === 1,
+      onEditPhotos: () => void action(async () => {
+        await onEvent({ type: 'problem_capture', photos: s.problemPhotos }); setManual(false);
+      }) } : {})}
+    developerMode={developerMode} readerReady={readerReady} {...(onSettings ? { onSettings } : {})}
+    {...(developerMode && s.stage === 'problem_confirm' && !retainedOutcome ? { onReadRequest: () => void Promise.resolve(onEvent({ type: 'problem_read_request' })).catch(() => setError(m.failed)) } : {})}
+    runner={readers?.figure ?? workerRunner} onBack={back} onDone={(spec, graphLayout, next) => {
+      void Promise.resolve(onEvent({ type: manualEntry ? 'manual_spec' : 'spec_confirmed', spec,
+        ...(graphLayout ? { graphLayout } : {}), ...(next ? { next } : {}) })).catch(() => setError(m.failed));
     }}/>{error && <p role="alert">{error}</p>}</div>;
   return <div className="screen" data-stage={s.stage}><Topbar title={sessionVi.stages[s.stage]} onBack={back}/><div className="content">
     {banner}
-    {!readerReady && <div className="card"><p>{m.missing}</p><button className="btn btn-outline" onClick={onSettings}>{m.settings}</button></div>}
+    {developerMode && !readerReady && <div className="card"><p>{m.missing}</p><button className="btn btn-outline" onClick={onSettings}>{m.settings}</button></div>}
     {s.stage === 'problem_reading' ? <div className="card">
       <p role="status">{progress ? m.progress(progress.page, progress.total, progress.phase === 'figure') : sessionVi.stages.problem_reading}</p>
       <progress max={s.problemPhotos.length} value={s.problemPages?.length ?? 0} aria-label={m.read}/>
@@ -146,7 +151,8 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
       {Capacitor.isNativePlatform() && <button className="btn btn-outline btn-block" disabled={working || busy} onClick={() => void action(async () => add(await captureImage()))}>{m.add}</button>}
       <button className="btn btn-outline btn-block" disabled={working || busy} onClick={() => input.current?.click()}>{m.choose}</button>
       <button className="btn btn-primary btn-block" disabled={!s.problemPhotos.length || working || busy}
-        onClick={() => void action(async () => { await onEvent({ type: 'problem_photos', photos: s.problemPhotos }); })}>{m.continueEntry}</button>
+        onClick={() => void action(async () => { await onEvent({ type: 'problem_photos', photos: s.problemPhotos }); })}>
+        {m.continueEntry}</button>
     </>}
     {error && <p role="alert" className="banner banner-error">{error}</p>}
     <button className="btn btn-outline btn-block" disabled={busy} onClick={switchManual}>{m.manual}</button>

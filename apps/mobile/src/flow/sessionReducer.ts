@@ -70,7 +70,7 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
       return { ...s, workPages: pages, workLines: combinedWorkLines(pages), timings: { ...s.timings, workRead: pages.reduce((n, p) => n + p.ms, 0) } };
     }
     case 'problem_capture':
-      return { ...createSession(s.id, s.createdAt), problemPhotos: structuredClone(e.photos) };
+      return { ...createSession(s.id, s.createdAt), ...(s.quickPhoto ? { quickPhoto: true } : {}), problemPhotos: structuredClone(e.photos) };
     case 'problem_page': {
       if (s.stage !== 'problem_reading' || !Number.isInteger(e.reading.page) || e.reading.page < 0 || e.reading.page >= s.problemPhotos.length) return s;
       const reading = structuredClone(e.reading);
@@ -85,7 +85,8 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
     }
     case 'problem_photos': {
       if (!e.photos.length) return s;
-      return { ...createSession(s.id, s.createdAt), problemPhotos: structuredClone(e.photos), stage: 'problem_confirm' };
+      return { ...createSession(s.id, s.createdAt), ...(s.quickPhoto ? { quickPhoto: true } : {}),
+        problemPhotos: structuredClone(e.photos), stage: 'problem_confirm' };
     }
     case 'problem_read_request':
       return s.stage === 'problem_confirm' && !s.specConfirmed && s.problemPhotos.length
@@ -110,9 +111,13 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
       const { workGrade: _grade, graphLayout: oldLayout, ...rest } = s;
       const graphLayout = e.graphLayout ?? (JSON.stringify(s.spec?.graph) === JSON.stringify(spec.graph) ? oldLayout : undefined);
       const { solve: _solveMs, grade: _gradeMs, ...timings } = s.timings;
-      return regrade({ ...rest, spec, ...(graphLayout ? { graphLayout: structuredClone(graphLayout) } : {}), specConfirmed: true, specSource: e.type === 'manual_spec' ? 'manual' : s.specSource,
+      const next = regrade({ ...rest, spec, ...(graphLayout ? { graphLayout: structuredClone(graphLayout) } : {}), specConfirmed: true, specSource: e.type === 'manual_spec' ? 'manual' : s.specSource,
         solution: ops.solve(spec), stage: s.stage === 'work_reading' || s.stage === 'work_capture' ? s.stage : 'solution',
         timings, reviewAcknowledged: changed ? false : s.reviewAcknowledged }, ops);
+      if (!s.quickPhoto || !e.next || next.stage !== 'solution') return next;
+      if (e.next === 'same_photo' && s.problemPhotos.length === 1)
+        return sessionReducer(next, { type: 'work_photos', photos: s.problemPhotos }, ops);
+      return sessionReducer(next, { type: 'work_capture', source: 'photo' }, ops);
     }
     case 'work_capture':
       return s.stage === 'solution' && s.specConfirmed && s.solution

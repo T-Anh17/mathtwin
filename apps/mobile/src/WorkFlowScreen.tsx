@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { validWorkBox } from '@mathtwin/work';
 import { sessionVocabulary } from './flow/work-vocabulary.js';
 import type { WorkBox } from '@mathtwin/work';
-import { captureImage, fileDataUrl } from './capture.js';
+import { fileDataUrl, savePhoto, isAborted } from './capture.js';
 import { decodeImage, rotateImageDataUrl } from './images.js';
 import { Topbar } from './product-ui.js';
+import { PhotoActions } from './PhotoActions.js';
 import { WorkScreen } from './WorkScreen.js';
 import { ResultScreen } from './ResultScreen.js';
 import { SolutionScreen } from './SolutionScreen.js';
@@ -43,7 +43,7 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
   const [manualPage, setManualPage] = useState<number | null>(null);
   const [reviewing, setReviewing] = useState(false), [showSolution, setShowSolution] = useState(false);
   const [resultQuestion, setResultQuestion] = useState<WorkQuestion | undefined>();
-  const controller = useRef<AbortController | null>(null), input = useRef<HTMLInputElement | null>(null);
+  const controller = useRef<AbortController | null>(null);
   const current = useRef(s); current.current = s;
   const photoKey = s.workPhotos.map((p) => p.id).join(',');
   useEffect(() => {
@@ -81,14 +81,13 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
   const action = async (fn: () => Promise<void>) => {
     if (working || busy) return;
     setWorking(true); setError('');
-    try { await fn(); } catch (e) { setError(readingError(e)); } finally { setWorking(false); }
+    try { await fn(); } catch (e) { if (!isAborted(e)) setError(readingError(e)); } finally { setWorking(false); }
   };
   const back = () => { controller.current?.abort(); onBack(); };
   const switchManual = () => { controller.current?.abort(); setWorking(false); setManual(true); };
   const add = async (data: string, refs = s.workPhotos) => {
     if (!photoStore) throw { code: 'image_invalid' };
-    const image = (await decodeImage(data)).original;
-    const ref = await photoStore.put(blobOf(data), { width: image.width, height: image.height, page: refs.length });
+    const ref = await savePhoto(photoStore, data, refs.length);
     const next = [...refs, ref];
     try { await onEvent({ type: 'work_capture_photos', photos: next }); }
     catch (e) { await photoStore.remove(ref.id); throw e; }
@@ -110,7 +109,7 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
     try { await onEvent({ type: 'work_capture_photos', photos }); }
     catch (error) { await photoStore.remove(ref.id); throw error; }
   };
-  const banner = <><p className="text-xs muted">{sessionVi.stages[s.stage]}</p>{preview && <p className="banner" role="status">{problemVi.preview}</p>}</>;
+  const banner = <>{!s.quickPhoto && <p className="text-xs muted">{sessionVi.stages[s.stage]}</p>}{preview && <p className="banner" role="status">{problemVi.preview}</p>}</>;
   const alert = error && <p className="banner banner-error" role="alert">{error}</p>;
   if (showSolution) return <SolutionScreen session={s} busy={busy || working} onBack={() => setShowSolution(false)} onWork={(source) => {
     setShowSolution(false);
@@ -180,15 +179,16 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
           <button className="btn btn-outline" aria-label={m.up} disabled={!index || busy || working} onClick={() => editPages(index, index - 1)}>↑</button>
           <button className="btn btn-outline" aria-label={m.down} disabled={index === photos.length - 1 || busy || working} onClick={() => editPages(index, index + 1)}>↓</button>
         </div></div>)}
-      <input ref={input} type="file" accept="image/png,image/jpeg" multiple hidden onChange={(e) => {
-        const files = [...(e.target.files ?? [])]; e.target.value = '';
-        void action(async () => { let refs = s.workPhotos; for (const file of files) refs = await add(await fileDataUrl(file), refs); });
-      }}/>
-      {Capacitor.isNativePlatform() && <button className="btn btn-outline btn-block" disabled={busy || working} onClick={() => void action(async () => { await add(await captureImage()); })}>{m.add}</button>}
-      <button className="btn btn-outline btn-block" disabled={busy || working} onClick={() => input.current?.click()}>{m.choose}</button>
-      <button className="btn btn-primary btn-block" disabled={!s.workPhotos.length || !readerReady || busy || working} onClick={() => void action(async () => {
+      <PhotoActions captureLabel={s.workPhotos.length ? m.add : solutionVi.photo} uploadLabel={m.choose} disabled={busy || working}
+        onPhotos={(loaders) => void action(async () => {
+          let refs = s.workPhotos;
+          for (const load of loaders) refs = await add(await load(), refs);
+          if (s.quickPhoto && !s.workPhotos.length && refs.length)
+            await onEvent({ type: 'work_photos', photos: refs });
+        })}/>
+      {(!s.quickPhoto || s.workPhotos.length > 0) && <button className="btn btn-primary btn-block" disabled={!s.workPhotos.length || !readerReady || busy || working} onClick={() => void action(async () => {
         await onEvent({ type: 'work_photos', photos: s.workPhotos });
-      })}>{m.read}</button>
+      })}>{m.read}</button>}
     </>}{alert}{error && onSettings && <button className="btn btn-outline btn-block" disabled={working || busy} onClick={onSettings}>{problemVi.settings}</button>}
     <button className="btn btn-outline btn-block" disabled={busy} onClick={switchManual}>{m.manual}</button>
   </div></div>;

@@ -18,6 +18,16 @@ describe('system camera capture', () => {
     camera.getPhoto.mockRejectedValue({ code: 'aborted' });
     await expect(captureImage()).rejects.toMatchObject({ code: 'aborted' }); expect(camera.cleanup).toHaveBeenCalledOnce();
   });
+  it('maps Capacitor camera cancellation without a code to aborted and still cleans files', async () => {
+    camera.getPhoto.mockRejectedValue(new Error('User cancelled photos app'));
+    await expect(captureImage()).rejects.toMatchObject({ code: 'aborted' });
+    expect(camera.cleanup).toHaveBeenCalledOnce();
+  });
+  it('preserves real camera errors', async () => {
+    const error = new Error('Camera permission denied'); camera.getPhoto.mockRejectedValue(error);
+    await expect(captureImage()).rejects.toBe(error);
+    expect(camera.cleanup).toHaveBeenCalledOnce();
+  });
   it('rejects missing Base64 and still cleans files', async () => {
     camera.getPhoto.mockResolvedValue({ format: 'jpeg' });
     await expect(captureImage()).rejects.toMatchObject({ code: 'image_invalid' }); expect(camera.cleanup).toHaveBeenCalledOnce();

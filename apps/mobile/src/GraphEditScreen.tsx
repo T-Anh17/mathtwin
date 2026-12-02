@@ -22,10 +22,11 @@ export interface GraphEditProps {
   onDone?: (graph: Graph, layout: GraphLayout) => void;
   initial?: EditorGraph;
   initialAspect?: number;
+  developerMode?: boolean;
 }
 const WIDTH = 1000;
 
-export function GraphEditScreen({ photo, decode, runner, onBack, onPickPhoto, onDone, initial, initialAspect }: GraphEditProps) {
+export function GraphEditScreen({ photo, decode, runner, onBack, onPickPhoto, onDone, initial, initialAspect, developerMode = false }: GraphEditProps) {
   const [graph, setGraph] = useState<EditorGraph>(initial ?? emptyEditorGraph());
   const [mode, setMode] = useState<Mode>('vertex');
   const [from, setFrom] = useState<string | null>(null);
@@ -84,7 +85,7 @@ export function GraphEditScreen({ photo, decode, runner, onBack, onPickPhoto, on
     <div className="content"><div className="card empty">
       <div className="empty-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}><CircleCheckBig/></div>
       <div className="section-title">{m.doneSummary(done.vertices.length, done.edges.length)}</div>
-      <p className="text-sm muted" style={{ margin: 0 }}>{m.doneNote}</p></div></div>
+      {developerMode && <p className="text-sm muted" style={{ margin: 0 }}>{m.doneNote}</p>}</div></div>
     <Actions><button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setDone(null)}>{m.editAgain}</button></Actions></div>;
 
   const vertices = [...graph.vertices].sort((a, b) => Number(b.flagged) - Number(a.flagged));
@@ -116,7 +117,7 @@ export function GraphEditScreen({ photo, decode, runner, onBack, onPickPhoto, on
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {photo ? <button className="btn btn-ghost" onClick={() => setShowPhoto((s) => !s)}>{showPhoto ? <EyeOff/> : <Eye/>}{showPhoto ? m.hidePhoto : m.showPhoto}</button>
           : onPickPhoto && <button className="btn btn-ghost" onClick={onPickPhoto}><ImagePlus/>{m.choosePhoto}</button>}
-        {photo && (suggesting
+        {developerMode && photo && (suggesting
           ? <button className="btn btn-ghost" onClick={() => suggesting.abort()}><LoaderCircle className="spin"/>{m.suggesting}<X/></button>
           : <button className="btn btn-ghost" onClick={() => void suggest()}><Sparkles/>{m.suggest}</button>)}
       </div>

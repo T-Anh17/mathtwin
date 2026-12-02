@@ -94,8 +94,8 @@ describe('4.1 local session/photo lifecycle', () => {
     await store.sessions.put(s);
     const rows = (await store.sessions.list()).map(historyItem);
     expect(rows[0]?.title).toBe('Đề mới · Chờ nhập đề'); expect(rows[0]?.meta).toContain('18/11/26');
-    const home = renderToStaticMarkup(createElement(HomeScreen, { state: 'du-lieu', reader: { ready: false, size: 'B' }, history: rows,
-      actions: emptyProductActions, onNavigate: () => {}, onOpenHistory: () => {} }));
+    const home = renderToStaticMarkup(createElement(HomeScreen, { state: 'du-lieu', history: rows,
+      actions: emptyProductActions, onPhotos: () => {}, onNavigate: () => {}, onOpenHistory: () => {} }));
     const history = renderToStaticMarkup(createElement(HistoryScreen, { history: rows, onNavigate: () => {}, onOpenHistory: () => {}, onRemove: () => {} }));
     expect(home).toContain(rows[0]!.title); expect(history).toContain(rows[0]!.meta);
     expect(history).toContain('aria-label="Xóa phiên: Đề mới');

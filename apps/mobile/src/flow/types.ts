@@ -7,11 +7,13 @@ import type { WorkPageRead } from './work-reading.js';
 export type Stage = 'problem_capture' | 'problem_reading' | 'problem_confirm' | 'solution'
   | 'work_capture' | 'work_reading' | 'work_review' | 'result';
 export interface PhotoRef { id: string; width: number; height: number; page: number }
+export type ProblemDestination = 'work' | 'same_photo';
 /** Fractional editor/draft coordinates, separate from the mathematical spec. */
 export interface GraphLayout { vertices: { id: string; x: number; y: number }[]; aspect: number }
 export interface Session {
   id: string; createdAt: string; stage: Stage;
   problemPhotos: PhotoRef[]; problemRead?: ReadOutcome;
+  quickPhoto?: true;
   spec?: ProblemSpec; specConfirmed: boolean; specSource: 'photo' | 'manual';
   solution?: Solution;
   workPhotos: PhotoRef[]; workLines: WorkLine[]; workAnswers: WorkAnswer[]; workSource?: 'photo' | 'manual';
@@ -32,7 +34,7 @@ export type SessionEvent =
   | { type: 'problem_photos'; photos: PhotoRef[] }
   | { type: 'problem_read_request' } | { type: 'problem_read_cancel' }
   | { type: 'problem_read'; outcome: ReadOutcome; ms: number }
-  | { type: 'spec_confirmed'; spec: ProblemSpec; graphLayout?: GraphLayout } | { type: 'manual_spec'; spec: ProblemSpec; graphLayout?: GraphLayout }
+  | { type: 'spec_confirmed' | 'manual_spec'; spec: ProblemSpec; graphLayout?: GraphLayout; next?: ProblemDestination }
   | { type: 'work_capture'; source: 'photo' | 'manual' }
   | { type: 'work_photos'; photos: PhotoRef[] }
   /** complete=false checkpoints a page while more pages are being read; omitted means final reading. */

@@ -2,6 +2,7 @@ import type { ErrorCode, GradeResult, ProblemSpec } from '@mathtwin/core';
 import { graphLabels } from './graph-labels.vi.js';
 
 export const resultVi = {
+  fix: 'Cách sửa', details: 'Chi tiết bước sai',
   title: 'Kết quả chấm bài', location: 'Chỗ sai', reason: 'Vì sao sai', correction: 'Bước đúng phải là gì', next: 'Hướng làm tiếp',
   previous: 'Các bước trước đó', previousCorrect: 'Các bước kiểm tra được trước bước này đều đúng.',
   noPrevious: 'Đây là bước sai đầu tiên; chưa có bước trước đó được xác nhận đúng.',

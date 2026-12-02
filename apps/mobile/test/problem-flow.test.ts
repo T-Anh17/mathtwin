@@ -117,7 +117,7 @@ describe('4.2 problem confirmation', () => {
   });
   it('offers reader download/manual input and labels simulated preview explicitly', () => {
     const html = renderToStaticMarkup(createElement(ProblemFlowScreen, { session: fresh(), busy: false,
-      preview: true, readerReady: false, onEvent: () => {}, onBack: () => {} }));
+      preview: true, readerReady: false, developerMode: true, onEvent: () => {}, onBack: () => {} }));
     expect(html).toContain(m.missing); expect(html).toContain(m.settings); expect(html).toContain(m.manual); expect(html).toContain(m.preview);
   });
 });
@@ -180,7 +180,7 @@ describe('4.2 reading, checkpoints and cancellation', () => {
   });
   it('offers the optional read only before a reading, and always offers cancel while reading', async () => {
     const render = (session: ReturnType<typeof fresh>, readerReady: boolean) => renderToStaticMarkup(createElement(ProblemFlowScreen, { session, busy: false,
-      readerReady, onEvent: () => {}, onBack: () => {} }));
+      readerReady, developerMode: true, onEvent: () => {}, onBack: () => {} }));
     const unread = reduce(fresh(), { type: 'problem_photos', photos: [photo] });
     expect(render(unread, true)).toContain(m.done); expect(render(unread, true)).not.toContain(m.resume);
     const stuck = render(reduce(unread, { type: 'problem_read_request' }), false);
@@ -188,7 +188,8 @@ describe('4.2 reading, checkpoints and cancellation', () => {
     const confirm = (extra: Record<string, unknown>) => renderToStaticMarkup(createElement(ProblemConfirmScreen, {
       photos: [{ image: 'blob:question', width: 2, height: 2 }], manual: true, busy: false, readerReady: true,
       runner: previewReaders().figure!, onBack: () => {}, onDone: () => {}, ...extra }));
-    expect(confirm({ onReadRequest: () => {} })).toContain(m.machineRead);
+    expect(confirm({ developerMode: true, onReadRequest: () => {} })).toContain(m.machineRead);
+    expect(confirm({ onReadRequest: () => {} })).not.toContain(m.machineRead);
     expect(confirm({})).not.toContain(m.machineRead);
   });
   it('manual graph and parameters reach solution without a reader', async () => {

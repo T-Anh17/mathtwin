@@ -53,12 +53,12 @@ export function ResultScreen({ state, data, actions, onBack, pages = [], graph, 
     <div className={`verdict ${style}`} role="status"><div><h2>{data.verdict === 'sai' ? r.wrongStep(data.firstErrorStep) : r.correctNames[data.verdict]}</h2>
       <p className="work-text">{data.message}</p></div></div>
     {data.verdict === 'sai' && <>
-      {showPhotos && data.errorMarks.map((mark, i) => <WorkCrop key={i} pages={pages} page={mark.page} box={mark.box} marked/>)}
-      <section className="card"><h3 className="section-title">{data.errorType}</h3><dl className="kv">
-        <dt>{r.reason}</dt><dd className="work-text">{data.reason}</dd>
+      <section className="card"><h3 className="section-title">{r.fix}</h3><dl className="kv">
         {data.correction && <><dt>{r.correction}</dt><dd className="work-text">{data.correction}</dd></>}
+        <dt>{r.reason}</dt><dd className="work-text">{data.reason}</dd>
         <dt>{r.next}</dt><dd className="work-text">{data.nextStep}</dd></dl></section>
-      <section className="card"><h3 className="section-title">{r.previous}</h3><p>{data.previousSteps}</p></section>
+      {showPhotos && data.errorMarks.map((mark, i) => <WorkCrop key={i} pages={pages} page={mark.page} box={mark.box} marked/>)}
+      <details className="card"><summary>{r.details}</summary><p>{data.errorType}</p><p>{data.previousSteps}</p></details>
     </>}
     {check && <section className="card question-card"><WorkCrop pages={pages} page={check.page} box={check.box}/>
       <h3 className="section-title">{r.readingCheck(check.shownText)}</h3>

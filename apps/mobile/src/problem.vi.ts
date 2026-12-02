@@ -4,9 +4,12 @@ import { sessionVi } from './flow/messages.vi.js';
 
 export const problemVi = {
   capture: 'Ảnh đề bài', confirm: 'Chờ xác nhận đề', manual: 'Nhập tay đề', add: 'Chụp thêm ảnh', choose: 'Chọn ảnh',
+  takePhoto: 'Chụp ảnh đề', editPhotos: 'Đổi hoặc thêm ảnh đề', readPhotos: 'Đọc ảnh đề',
+  checkTitle: 'Kiểm tra đề máy đọc', editTask: 'Sửa yêu cầu đề',
+  gradeCombined: 'Chấm bài làm trong ảnh này', gradeSeparate: 'Thêm ảnh bài làm', solutionOnly: 'Chỉ xem lời giải',
   read: 'Đọc đề', continueEntry: 'Tiếp tục nhập đề', machineRead: 'Đọc đề bằng máy (khoảng 2 phút)',
   cancel: 'Hủy', resume: 'Tiếp tục đọc', retry: 'Thử lại', remove: 'Xóa ảnh', rotate: 'Xoay ảnh 90°',
-  missing: 'Bộ đọc B chưa tải. Tải trong Cài đặt hoặc nhập tay đề.', settings: 'Mở Cài đặt',
+  missing: 'Cần tải bộ đọc đề để đọc ảnh. Em cũng có thể nhập tay.', settings: 'Mở Cài đặt',
   preview: 'Bản xem thử dùng bộ đọc giả lập. Kết quả dưới đây là dữ liệu mô phỏng, không phải nội dung ảnh.',
   speed: 'Đọc đề bằng máy mất khoảng 2 phút mỗi trang (số đo trên máy tính); nháp đọc được thường vẫn phải sửa nhiều.',
   replaceRead: 'Phần đề đang nhập sẽ bị bỏ và thay bằng nháp máy đọc; nếu hủy hoặc đọc lỗi, phần này cũng không được giữ lại. Bạn có muốn tiếp tục?',
