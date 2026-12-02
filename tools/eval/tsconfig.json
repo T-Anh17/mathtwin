@@ -2,5 +2,5 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist", "noEmit": false, "paths": {} },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/mvp*.ts"]
+  "exclude": ["src/mvp*.ts", "src/entry-effort*.ts"]
 }

@@ -1,6 +1,8 @@
 import React from 'react';
-import type { StatementCheck, Task } from '@mathtwin/core';
+import type { Graph, StatementCheck, Task } from '@mathtwin/core';
 import { problemVi as m } from './problem.vi.js';
+import { entryVi } from './entry.vi.js';
+import { graphLabels } from './graph-labels.vi.js';
 
 type Item = Extract<Task, { type: 'statements' }>['items'][number];
 function defaultCheck(type: StatementCheck['type']): StatementCheck {
@@ -32,7 +34,7 @@ function options(check: StatementCheck, field: string): string[] | undefined {
     : ['path', 'euler_path', 'euler_circuit', 'hamilton_path', 'hamilton_cycle', 'tsp_tour', 'postman_tour'];
   return;
 }
-export function StatementForm({ items, onChange }: { items: Item[]; onChange: (items: Item[]) => void }) {
+export function StatementForm({ items, graph, onChange }: { items: Item[]; graph?: Graph; onChange: (items: Item[]) => void }) {
   const update = (index: number, item: Item) => onChange(items.map((v, i) => i === index ? item : v));
   return <div className="problem-form"><b>{m.statements}</b>{items.map((item, index) => <section className="card problem-form" key={index}>
     <label>{m.statementId}<input value={item.id} onChange={(e) => update(index, { ...item, id: e.target.value })}/></label>
@@ -40,8 +42,18 @@ export function StatementForm({ items, onChange }: { items: Item[]; onChange: (i
     <label>{m.checkType}<select value={item.check.type} onChange={(e) => update(index, { ...item, check: defaultCheck(e.target.value as StatementCheck['type']) })}>
       {Object.entries(m.checks).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
     {Object.entries(item.check).filter(([key]) => key !== 'type').map(([key, value]) => {
-      const label = m.checkFields[key as keyof typeof m.checkFields];
+      const label = graph && key === 'edgeIds' ? entryVi.edgeReferences : m.checkFields[key as keyof typeof m.checkFields];
       const choices = options(item.check, key);
+      const vertexReference = ['v', 'from', 'to', 'start', 'source', 'via', 'vertices', 'pairs', 'a', 'b'].includes(key);
+      const references = !graph ? [] : key === 'edgeIds' ? graph.edges.map((e) => ({ id: e.id, label: graphLabels(graph).edge(e.id) }))
+        : vertexReference ? graph.vertices : [];
+      const display = (v: unknown): unknown => Array.isArray(v) ? v.map(display)
+        : typeof v === 'string' ? references.find((r) => r.id === v)?.label ?? v : v;
+      const read = (v: string) => {
+        const matches = references.filter((r) => r.label === v);
+        return matches.length === 1 ? matches[0]!.id : references.length ? '' : v;
+      };
+      const displayed = Array.isArray(value) ? value.map(display).join(', ') : value === null ? '' : String(display(value));
       const set = (next: unknown) => {
         const check = { ...item.check } as unknown as Record<string, unknown>;
         if (key === 'via' && next === '') delete check[key]; else check[key] = next;
@@ -51,9 +63,11 @@ export function StatementForm({ items, onChange }: { items: Item[]; onChange: (i
         {choices.map((v) => <option key={v} value={v}>{m.checkOptions[v as keyof typeof m.checkOptions]}</option>)}</select>
         : typeof value === 'boolean' ? <select value={String(value)} onChange={(e) => set(e.target.value === 'true')}>
           <option value="true">{m.true}</option><option value="false">{m.false}</option></select>
-        : <input defaultValue={Array.isArray(value) ? value.join(', ') : value === null ? '' : String(value)} onBlur={(e) => set(Array.isArray(value)
-          ? e.target.value.split(',').map((v) => v.trim()).filter(Boolean) : typeof value === 'number' || value === null
-            ? e.target.value.trim() ? Number(e.target.value) : null : e.target.value.trim())}/>}</label>;
+        : <input key={displayed} defaultValue={displayed} onBlur={(e) => {
+          if (e.target.value === displayed) return;
+          set(Array.isArray(value) ? e.target.value.split(',').map((v) => v.trim()).filter(Boolean).map(read)
+            : typeof value === 'number' || value === null ? e.target.value.trim() ? Number(e.target.value) : null : read(e.target.value.trim()));
+        }}/>}</label>;
     })}
     <button type="button" className="btn btn-outline" onClick={() => onChange(items.filter((_, i) => i !== index))}>{m.removeStatement}</button>
   </section>)}<button type="button" className="btn btn-outline" onClick={() => onChange([...items, { id: String(items.length + 1), text: '', check: defaultCheck('vertex_count') }])}>{m.addStatement}</button></div>;

@@ -14,6 +14,7 @@ import { problemVi as m, confirmationQuestionText, confirmationCandidateText, su
 import { sessionVi } from './flow/messages.vi.js';
 import type { GraphLayout, ProblemDestination } from './flow/types.js';
 import { graphLabels } from './graph-labels.vi.js';
+import { ProblemEntryScreen } from './ProblemEntryScreen.js';
 
 export interface ProblemPhoto { image: string; width: number; height: number }
 function hasBlankRequiredTaskParameter(task: ProblemSpec['task']): boolean {
@@ -30,7 +31,12 @@ function GraphReadPreview({ spec }: { spec: ProblemSpec }) {
     {editor.vertices.map((v) => <g key={v.key}><circle cx={v.x * 400} cy={v.y * 400} r="17"/><text x={v.x * 400} y={v.y * 400 + 5}>{v.label}</text></g>)}
   </svg>;
 }
-export function ProblemConfirmScreen({ outcome, pages = [], photos, manual, busy, runner, readerReady = false,
+export function ProblemConfirmScreen(props: Parameters<typeof LegacyProblemConfirmScreen>[0] & {
+  initialSpec?: ProblemSpec; initialLayout?: GraphLayout; onRotatePhoto?: (page: number) => void;
+}) {
+  return props.developerMode ? <LegacyProblemConfirmScreen {...props}/> : <ProblemEntryScreen {...props}/>;
+}
+function LegacyProblemConfirmScreen({ outcome, pages = [], photos, manual, busy, runner, readerReady = false,
   quickPhoto = false, samePhoto = false, developerMode = false, onEditPhotos, onReadRequest, onSettings, onBack, onDone }: {
   outcome?: ReadOutcome; pages?: ProblemPageRead[]; photos: ProblemPhoto[]; manual: boolean; busy: boolean;
   quickPhoto?: boolean; samePhoto?: boolean; onEditPhotos?: () => void; developerMode?: boolean;

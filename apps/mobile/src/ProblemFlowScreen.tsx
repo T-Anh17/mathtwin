@@ -97,7 +97,7 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
     const image = (await decodeImage(data)).original;
     const ref = await photoStore.put(blobOf(data), { width: image.width, height: image.height, page });
     const photos = s.problemPhotos.map((item, index) => index === page ? ref : item);
-    try { await onEvent({ type: 'problem_capture', photos }); }
+    try { await onEvent({ type: developerMode ? 'problem_capture' : 'problem_entry_photos', photos }); }
     catch (error) { await photoStore.remove(ref.id); throw error; }
   };
   const back = () => { abort.current?.abort(); onBack(); };
@@ -110,16 +110,31 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
     void Promise.resolve(onEvent({ type: 'problem_read_cancel' })).then(() => setError(settingsVi.cancelled)).catch(() => setError(m.failed));
   };
   if (manual || s.stage === 'problem_confirm' || !developerMode && s.stage === 'problem_reading') return <div data-stage={s.stage}>{banner}<ProblemConfirmScreen
-    {...(retainedOutcome ? { outcome: retainedOutcome } : {})} pages={retainedOutcome ? s.problemPages ?? [] : []} photos={photos} manual={manualEntry} busy={busy}
+    {...(s.spec ? { initialSpec: s.spec } : {})} {...(s.graphLayout ? { initialLayout: s.graphLayout } : {})}
+    {...(retainedOutcome ? { outcome: retainedOutcome } : {})} pages={retainedOutcome ? s.problemPages ?? [] : []} photos={photos} manual={manualEntry} busy={busy || working}
     {...(s.quickPhoto ? { quickPhoto: true, samePhoto: s.problemPhotos.length === 1,
       onEditPhotos: () => void action(async () => {
         await onEvent({ type: 'problem_capture', photos: s.problemPhotos }); setManual(false);
       }) } : {})}
     developerMode={developerMode} readerReady={readerReady} {...(onSettings ? { onSettings } : {})}
+    {...(!developerMode ? { onEditPhotos: () => input.current?.click(), onRotatePhoto: (page: number) => void action(() => rotate(page)) } : {})}
     {...(developerMode && s.stage === 'problem_confirm' && !retainedOutcome ? { onReadRequest: () => void Promise.resolve(onEvent({ type: 'problem_read_request' })).catch(() => setError(m.failed)) } : {})}
     runner={readers?.figure ?? workerRunner} onBack={back} onDone={(spec, graphLayout, next) => {
       void Promise.resolve(onEvent({ type: manualEntry ? 'manual_spec' : 'spec_confirmed', spec,
         ...(graphLayout ? { graphLayout } : {}), ...(next ? { next } : {}) })).catch(() => setError(m.failed));
+    }}/><input ref={input} type="file" accept="image/png,image/jpeg" multiple hidden onChange={(e) => {
+      const files = [...(e.target.files ?? [])]; e.target.value = '';
+      if (!files.length || !photoStore) return;
+      void action(async () => {
+        const refs = [];
+        try {
+          for (const file of files) {
+            const data = await fileDataUrl(file), decoded = await decodeImage(data);
+            refs.push(await photoStore.put(blobOf(data), { width: decoded.original.width, height: decoded.original.height, page: refs.length }));
+          }
+          await onEvent({ type: 'problem_entry_photos', photos: refs });
+        } catch (error) { await Promise.all(refs.map((ref) => photoStore.remove(ref.id))); throw error; }
+      });
     }}/>{error && <p role="alert">{error}</p>}</div>;
   return <div className="screen" data-stage={s.stage}><Topbar title={sessionVi.stages[s.stage]} onBack={back}/><div className="content">
     {banner}

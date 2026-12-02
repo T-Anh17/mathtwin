@@ -40,7 +40,7 @@ describe('4.2 problem confirmation', () => {
     const edited = replaceSuggestedFields({ ...initialProblem(read), task: { type: 'connectivity' } });
     expect(edited.uncertain).toEqual([]);
     expect(confirmProblem(edited, {}).task).toEqual({ type: 'connectivity' });
-    const html = renderToStaticMarkup(createElement(ProblemConfirmScreen, { outcome: read,
+    const html = renderToStaticMarkup(createElement(ProblemConfirmScreen, { outcome: read, developerMode: true,
       photos: [{ image: 'blob:question', width: 2, height: 2 }], manual: false, busy: false,
       runner: previewReaders().figure!, onBack: () => {}, onDone: () => {} }));
     expect(html).toContain(m.suggested); expect(html).toContain('từ A đến C'); expect(html).toContain(m.acceptSuggestion);
@@ -50,7 +50,7 @@ describe('4.2 problem confirmation', () => {
     read.spec = null; read.graphUncertain = [];
     read.drafts[0]!.question!.rawText = 'Xe thu gom rác trên toàn bộ các con đường để quét sạch các tuyến đường.';
     expect(taskSuggestion(read)?.task).toEqual({ type: 'postman', start: '' });
-    const html = renderToStaticMarkup(createElement(ProblemConfirmScreen, { outcome: read,
+    const html = renderToStaticMarkup(createElement(ProblemConfirmScreen, { outcome: read, developerMode: true,
       photos: [{ image: 'blob:question', width: 2, height: 2 }], manual: false, busy: false,
       runner: previewReaders().figure!, onBack: () => {}, onDone: () => {} }));
     expect(html).toContain(`<button class="btn btn-outline" disabled="">${m.acceptSuggestion}</button>`);
@@ -98,7 +98,7 @@ describe('4.2 problem confirmation', () => {
   });
   it('renders real photos, every question, candidates, input and editable parameters', async () => {
     const read = await outcome();
-    const html = renderToStaticMarkup(createElement(ProblemConfirmScreen, { outcome: read,
+    const html = renderToStaticMarkup(createElement(ProblemConfirmScreen, { outcome: read, developerMode: true,
       photos: [{ image: 'blob:real-photo', width: 2, height: 2 }], manual: false, busy: false,
       runner: previewReaders().figure!, onBack: () => {}, onDone: () => {} }));
     expect(html).toContain('blob:real-photo'); expect(html).toContain(m.edit); expect(html).toContain(m.other);

@@ -25,6 +25,7 @@ export interface Session {
   workPages?: WorkPageRead[];
 }
 export type SessionEvent =
+  | { type: 'problem_entry_photos'; photos: PhotoRef[] }
   | { type: 'work_capture_photos'; photos: PhotoRef[] }
   | { type: 'work_page'; reading: WorkPageRead }
   | { type: 'work_restore'; line: number }

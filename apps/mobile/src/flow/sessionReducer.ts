@@ -40,6 +40,10 @@ function regrade(s: Session, ops: SessionOperations): Session {
 
 export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperations = operations): Session {
   switch (e.type) {
+    case 'problem_entry_photos': {
+      const { solution: _solution, problemRead: _read, problemPages: _pages, readerId: _reader, ...draft } = clearWork(s);
+      return { ...draft, problemPhotos: structuredClone(e.photos), stage: 'problem_confirm', specConfirmed: false, timings: {} };
+    }
     case 'work_restore': {
       if (!['work_review', 'result'].includes(s.stage) || !s.workLines.some((l) => l.index === e.line && (l.region === 'question' || l.region === 'figure'))) return s;
       const workLines = s.workLines.map((l) => l.index === e.line ? { ...l, region: 'solution' as const, regionConf: 1 } : l);
@@ -114,7 +118,7 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
       const next = regrade({ ...rest, spec, ...(graphLayout ? { graphLayout: structuredClone(graphLayout) } : {}), specConfirmed: true, specSource: e.type === 'manual_spec' ? 'manual' : s.specSource,
         solution: ops.solve(spec), stage: s.stage === 'work_reading' || s.stage === 'work_capture' ? s.stage : 'solution',
         timings, reviewAcknowledged: changed ? false : s.reviewAcknowledged }, ops);
-      if (!s.quickPhoto || !e.next || next.stage !== 'solution') return next;
+      if (!e.next || next.stage !== 'solution') return next;
       if (e.next === 'same_photo' && s.problemPhotos.length === 1)
         return sessionReducer(next, { type: 'work_photos', photos: s.problemPhotos }, ops);
       return sessionReducer(next, { type: 'work_capture', source: 'photo' }, ops);

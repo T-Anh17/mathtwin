@@ -12,6 +12,7 @@ import { SessionScreen } from '../src/SessionScreen.js';
 import { sessionVi } from '../src/flow/messages.vi.js';
 import { problemVi } from '../src/problem.vi.js';
 import { workVi } from '../src/work.vi.js';
+import { entryVi } from '../src/entry.vi.js';
 
 const spec: ProblemSpec = { graph: { directed: false, vertices: [{ id: 'A', label: 'A' }, { id: 'B', label: 'B' }],
   edges: [{ id: 'e1', u: 'A', v: 'B' }] }, task: { type: 'elements' }, questionFormat: 'tu_luan' };
@@ -46,7 +47,9 @@ describe('4.1 session reducer', () => {
     expect(reduce(stop, { type: 'problem_capture', photos: stop.problemPhotos }).quickPhoto).toBe(true);
     const confirm = stop;
     const html = renderToStaticMarkup(createElement(SessionScreen, { session: confirm, busy: false, onEvent: () => {}, onBack: () => {} }));
-    for (const label of [problemVi.gradeCombined, problemVi.gradeSeparate, problemVi.solutionOnly]) expect(html).toContain(label);
+    expect(html).toContain(entryVi.solve);
+    // Photos load asynchronously; both secondary grading actions are covered by entry.test.ts.
+    expect(html).toContain(entryVi.edges);
     expect(reduce(confirm, { type: 'spec_confirmed', spec }).stage).toBe('solution');
     expect(reduce(confirm, { type: 'spec_confirmed', spec: { ...spec, uncertain: [{ item: 'graph', candidates: [] }] }, next: 'same_photo' })).toEqual(confirm);
   });
@@ -180,7 +183,8 @@ describe('4.1 routing and isolation', () => {
   for (const stage of Object.keys(stages()) as Stage[]) it(`resumes the ${stage} screen from saved state`, () => {
     const html = renderToStaticMarkup(createElement(SessionScreen, { session: stages()[stage], busy: false, onEvent: () => {}, onBack: () => {} }));
     expect(html).toContain(`data-stage="${stage}"`);
-    if (stage !== 'problem_reading') expect(html).toContain(sessionVi.stages[stage]);
+    if (stage === 'problem_confirm') expect(html).toContain(entryVi.title);
+    else if (stage !== 'problem_reading') expect(html).toContain(sessionVi.stages[stage]);
   });
   it('flow imports neither React, Capacitor nor platform adapters, directly or transitively through local files', () => {
     const root = new URL('../src/flow/', import.meta.url);
