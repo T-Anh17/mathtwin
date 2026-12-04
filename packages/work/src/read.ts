@@ -53,6 +53,10 @@ Promise<{ lines: WorkLine[]; parsed: ParsedWork; usage: ReadUsage }> {
     const read = await deps.reader.readLines([image], deps.signal, { continuation: deps.continuation === true || page > 0 });
     deps.signal?.throwIfAborted();
     const pageLines = read.lines.map((line, i): WorkLine => ({ ...line, page, index: lines.length + i }));
+    usage.engine = read.usage.engine;
+    if (read.usage.fallbackReason) usage.fallbackReason = read.usage.fallbackReason;
+    if (read.usage.routingReason) usage.routingReason = read.usage.routingReason;
+    if (read.usage.gemini) usage.gemini = read.usage.gemini;
     const modelLines = pageLines.map((line) => line.region ? { ...line, regionSource: line.regionSource ?? 'model' as const } : line);
     lines.push(...applyStrikeRule(modelLines, image, deps.vocab));
     usage.passes += read.usage.passes; usage.latencyMs += read.usage.latencyMs;

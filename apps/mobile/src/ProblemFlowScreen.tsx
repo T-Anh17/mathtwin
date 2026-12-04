@@ -15,6 +15,8 @@ import type { PhotoStore } from './flow/store.js';
 import { readingError } from './flow/reading-error.vi.js';
 import { settingsVi } from './settings.vi.js';
 import './problem.css';
+import { ReaderNotice } from './ReaderNotice.js';
+import { GeminiReadError } from '@mathtwin/reader-gemini';
 
 function blobOf(data: string): Blob {
   const parts = data.split(','), bytes = atob(parts[1]!);
@@ -28,6 +30,7 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
   const [manual, setManual] = useState(s.specSource === 'manual');
   const [progress, setProgress] = useState<ReadingProgress | null>(null);
   const [error, setError] = useState('');
+  const [onlineFailure, setOnlineFailure] = useState<string>();
   const [working, setWorking] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const abort = useRef<AbortController | null>(null);
@@ -41,7 +44,8 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
     return () => { live = false; };
   }, [photoKey, photoStore]);
   useEffect(() => {
-    if (!developerMode || !readers || !photoStore || !shouldReadProblem(s.stage, { manual, readerReady, available: true })) return;
+    if (!readers || (!developerMode && !readers.onlineProblem) || !photoStore
+      || !shouldReadProblem(s.stage, { manual, readerReady: !!readers.onlineProblem || readerReady, available: true })) return;
     const controller = new AbortController(); abort.current = controller;
     let live = true;
     setWorking(true); setError('');
@@ -64,7 +68,11 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
       } catch (e) {
         // A user cancel already sent problem_read_cancel; only reader failures return here.
         if (live && !controller.signal.aborted) {
-          try { await onEvent({ type: 'problem_read_cancel' }); setError(readingError(e)); }
+          try {
+            await onEvent({ type: 'problem_read_cancel' });
+            if (readers.onlineProblem) setOnlineFailure(e instanceof GeminiReadError ? e.code : 'bad_response');
+            else setError(readingError(e));
+          }
           catch { setError(m.failed); }
         }
       }
@@ -102,14 +110,16 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
   };
   const back = () => { abort.current?.abort(); onBack(); };
   const switchManual = () => { abort.current?.abort(); setWorking(false); setManual(true); };
-  const banner = preview && <p className="banner" role="status">{m.preview}</p>;
+  const banner = <>{preview && <p className="banner" role="status">{m.preview}</p>}
+    {s.problemPhotos.length > 0 && <ReaderNotice problem engine={s.problemRead?.usage.engine ?? (s.stage === 'problem_reading' && readers?.onlineProblem ? 'gemini' : undefined)}
+      reason={!s.problemRead && s.stage !== 'problem_reading' ? onlineFailure ?? readers?.onlineReason?.() : undefined} onSettings={onSettings}/>}</>;
   const retainedOutcome = s.problemRead;
-  const manualEntry = manual || !retainedOutcome || !developerMode && s.stage === 'problem_reading';
+  const manualEntry = manual || !retainedOutcome;
   const cancelReading = () => {
     abort.current?.abort(); setWorking(false);
     void Promise.resolve(onEvent({ type: 'problem_read_cancel' })).then(() => setError(settingsVi.cancelled)).catch(() => setError(m.failed));
   };
-  if (manual || s.stage === 'problem_confirm' || !developerMode && s.stage === 'problem_reading') return <div data-stage={s.stage}>{banner}<ProblemConfirmScreen
+  if (manual || s.stage === 'problem_confirm' || !developerMode && !readers?.onlineProblem && s.stage === 'problem_reading') return <div data-stage={s.stage}>{banner}<ProblemConfirmScreen
     {...(s.spec ? { initialSpec: s.spec } : {})} {...(s.graphLayout ? { initialLayout: s.graphLayout } : {})}
     {...(retainedOutcome ? { outcome: retainedOutcome } : {})} pages={retainedOutcome ? s.problemPages ?? [] : []} photos={photos} manual={manualEntry} busy={busy || working}
     {...(s.quickPhoto ? { quickPhoto: true, samePhoto: s.problemPhotos.length === 1,
@@ -166,7 +176,10 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
       {Capacitor.isNativePlatform() && <button className="btn btn-outline btn-block" disabled={working || busy} onClick={() => void action(async () => add(await captureImage()))}>{m.add}</button>}
       <button className="btn btn-outline btn-block" disabled={working || busy} onClick={() => input.current?.click()}>{m.choose}</button>
       <button className="btn btn-primary btn-block" disabled={!s.problemPhotos.length || working || busy}
-        onClick={() => void action(async () => { await onEvent({ type: 'problem_photos', photos: s.problemPhotos }); })}>
+        onClick={() => void action(async () => {
+          await onEvent({ type: 'problem_photos', photos: s.problemPhotos });
+          if (readers?.onlineProblem?.()) await onEvent({ type: 'problem_read_request' });
+        })}>
         {m.continueEntry}</button>
     </>}
     {error && <p role="alert" className="banner banner-error">{error}</p>}

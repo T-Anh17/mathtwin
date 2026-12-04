@@ -16,6 +16,7 @@ import { EntryTaskForm } from './EntryTaskForm.js';
 import { Actions, Topbar } from './product-ui.js';
 import { entryVi as m } from './entry.vi.js';
 import { problemVi, confirmationQuestionText, confirmationCandidateText } from './problem.vi.js';
+import { questionText } from './flow/confirmation.js';
 
 export function ProblemEntryScreen({ outcome, initialSpec, initialLayout, photos, busy, runner, onBack, onDone, onEditPhotos, onRotatePhoto }: {
   outcome?: ReadOutcome; initialSpec?: ProblemSpec; initialLayout?: GraphLayout; photos: ProblemPhoto[]; busy: boolean; runner: FigureDraftRunner;
@@ -44,6 +45,7 @@ export function ProblemEntryScreen({ outcome, initialSpec, initialLayout, photos
     try { onDone(confirmProblem(spec, {}), layout, next); } catch { setError(m.invalid); }
   };
   return <div className="screen entry-screen"><Topbar title={m.title} onBack={onBack}/><div className="content">
+    {outcome && questionText(outcome) && <p>{questionText(outcome)}</p>}
     {photos.length > 0 && <section className="entry-photos" aria-label={problemVi.source}>
       {photos.map((photo, page) => <div className="entry-photo" key={page}>
         <button className="problem-photo" aria-label={`${m.zoom} · ${problemVi.page(page)}`} onClick={() => setZoom(page)}>

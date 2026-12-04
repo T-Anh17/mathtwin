@@ -11,6 +11,7 @@ export interface ReadIssue { code: ReadIssueCode; severity: 'blocking' | 'warnin
 export interface ServerTimings { promptMs: number; predictedMs: number; promptTokens: number; predictedTokens: number }
 export interface SentImageSize { originalWidth: number; originalHeight: number; width: number; height: number; maxImageSide?: number }
 export interface ReadUsage {
+  routingReason?: 'offline' | 'disabled' | 'no_key' | 'consent' | 'storage';
   gemini?: { model: string; calls: number; confidence: { line: number | null; source: 'token_logprobs' | 'avg_logprobs' | 'offline_h2' | 'unavailable' }[] };
   fallbackReason?: 'offline' | 'auth' | 'quota' | 'server' | 'timeout' | 'bad_response' | 'blocked' | 'logprobs_unsupported';
   passes: number; latencyMs: number; engine: string; peakMemoryMb?: number;
