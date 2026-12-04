@@ -151,9 +151,14 @@ export function gradeWork(spec: ProblemSpec, parsed: ParsedWork, opts?: { confTh
   // actions used the old state. Request edited text; another skip cannot settle it.
   const stateDependent = first && (['nn_step', 'dijkstra_label', 'dijkstra_select'].includes(first.claim.type)
     || first.claim.type === 'walk' && ['tsp_tour', 'postman_tour'].includes(first.claim.kind));
-  const skippedState = result.verdict === 'SAI' && stateDependent ? source.filter(line => line.skipped && relevant([line.index])
-    && [line.text, ...line.alternatives].some(text => /\b(?:khoanh|chon|nhan|gan nhat|di (?:den|toi))\b/u.test(language(text, spec.graph.vertices.map(v => v.label)))
-      || /\d/u.test(text) && hasWrittenLabel(text, vocabularyOf(spec)))) : [];
+  // A numeric answer cannot disprove a skipped working calculation. In
+  // particular, an isolated OCR digit must not become the only remaining
+  // "answer" after the user skips its earlier mathematical context.
+  const numericAnswer = first?.claim.type === 'final_answer' && typeof first.claim.value === 'number';
+  const skippedState = result.verdict === 'SAI' && (stateDependent || numericAnswer) ? source.filter(line => line.skipped && relevant([line.index])
+    && [line.text, ...line.alternatives].some(text => stateDependent && (/\b(?:khoanh|chon|nhan|gan nhat|di (?:den|toi))\b/u.test(language(text, spec.graph.vertices.map(v => v.label)))
+      || /\d/u.test(text) && hasWrittenLabel(text, vocabularyOf(spec)))
+      || numericAnswer && (line.region === 'solution' || line.region === 'table') && /\d/u.test(text) && /[=+×*/]/u.test(text))) : [];
   if (skippedState.length) {
     const { errorCode: _errorCode, ...rest } = output.result;
     output.result = { ...rest, verdict: 'CAN_XAC_NHAN', message: workMessages.confirm_unparsed };

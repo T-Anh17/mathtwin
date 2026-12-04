@@ -3,6 +3,31 @@ import type { WorkVocabulary } from '../types.js';
 import { escapeRegex, fold } from './text.js';
 import { writtenRoute } from './narrative.js';
 
+/** Return subject, destination, route and written length are separate slots.
+ * The anchor may be at either end in an undirected graph. This is a subroute,
+ * never the complete postman tour or its final answer. */
+export function returnLegSlots(input: string, vocab: WorkVocabulary): ClaimBody[] | null | undefined {
+  if (vocab.task !== 'postman') return undefined;
+  const text = fold(input).replace(/[.;]+$/u, '');
+  if (!/\bquay (?:tro )?(?:ve|lai)\b/u.test(text)) return undefined;
+  const declaration = text.match(/^(.*?)\s*(?:\bla\b\s*:?|:)\s*(.+)$/u);
+  if (!declaration) return undefined;
+  const head = declaration[1]!;
+  const anchor = head.match(/\bquay (?:tro )?(?:ve|lai)\s+(?:(?:diem|dinh)\s+)?(\S+)/u);
+  if (!anchor || !/\bngan nhat\b/u.test(head)) return undefined;
+  const subject = head.replace(anchor[0], '').replace(/\bngan nhat\b/u, '').replace(/\s+/gu, ' ').trim();
+  if (!/^(?:quang duong|duong di|duong|lo trinh)$/u.test(subject)) return undefined;
+  const length = declaration[2]!.match(/^(.+?)\s*\(\s*(\d+(?:[.,]\d+)?)\s*(?:km|m)\s*\)$/u);
+  if (!length) return undefined;
+  const foldedLabels = vocab.vertexLabels.map(fold);
+  const route = writtenRoute(length[1]!, { ...vocab, vertexLabels: foldedLabels });
+  if (!route || new Set(foldedLabels).size !== foldedLabels.length) return null;
+  if (!foldedLabels.includes(anchor[1]!) || ![route[0], route.at(-1)].includes(anchor[1]) || route[0] === route.at(-1)) return null;
+  const vertices = route.map(label => vocab.vertexLabels[foldedLabels.indexOf(label)]!);
+  const value = Number(length[2]!.replace(',', '.'));
+  return [{ type: 'length', vertices, value }, { type: 'shortest_length', from: vertices[0]!, to: vertices.at(-1)!, value }];
+}
+
 /** Graph names occupy their own slot; they are never passed to labelList. */
 export function traversalSlots(input: string, vocab: WorkVocabulary): ClaimBody[] | null | undefined {
   if(/^vay\b/u.test(fold(input))) return undefined;
