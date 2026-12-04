@@ -265,8 +265,8 @@ export interface MvpInput {
    * draw the crop; the evaluator records that work but does not reread B. */
   regionByPage?: (page: number) => WorkBox | undefined;
   /** `none` follows the default product path: the person enters the problem
-   * form and graph; `b` explicitly opts into the B problem reader. */
-  problemRead?: 'none' | 'b';
+   * form and graph; `b` / `gemini` opt into the selected problem reader. */
+  problemRead?: 'none' | 'b' | 'gemini';
   saved?: Session; checkpoint: (session: Session) => Promise<void>;
   /** Explicit evaluator-only replay: raw OCR is retained, no corrected text is recycled. */
   prior?: { session: Session; regionQuestions: number; manualRegionPages: number[]; timings: { workRead: number; decode: number; region: number } };
@@ -287,10 +287,10 @@ export async function runMvpSample(input: MvpInput) {
   const problemImages = input.problemImages ?? [image];
   const workImages = input.workImages ?? [image];
   const problemRead = input.problemRead ?? 'b';
-  let session = problemRead === 'b' && input.prior ? { ...createSession(input.id, input.date), stage: 'problem_reading' as const,
+  let session = problemRead !== 'none' && input.prior ? { ...createSession(input.id, input.date), stage: 'problem_reading' as const,
     problemPhotos: structuredClone(input.prior.session.problemPhotos), problemPages: structuredClone(input.prior.session.problemPages ?? []),
     timings: { ...input.prior.session.timings, figureDraft: (input.prior.session.problemPages ?? []).reduce((n, p) => n + p.figureMs, 0) } }
-    : problemRead === 'b' ? input.saved ?? createSession(input.id, input.date) : createSession(input.id, input.date);
+    : problemRead !== 'none' ? input.saved ?? createSession(input.id, input.date) : createSession(input.id, input.date);
   const timings = { decode: 0, problemRead: 0, figureDraft: 0, confirm: 0, solve: 0, workRead: 0, region: input.prior?.timings.region ?? 0, inspection: 0, grade: 0, replay: 0, view: 0 };
   const ops = { solve: ((...args: Parameters<typeof solve>) => { const t = performance.now(); const result = solve(...args); timings.solve += performance.now() - t; return result; }),
     gradeWork: ((...args: Parameters<typeof gradeWork>) => { const t = performance.now(); const result = gradeWork(...args); timings.grade += performance.now() - t; return result; }) };
@@ -298,8 +298,8 @@ export async function runMvpSample(input: MvpInput) {
   const problemPhotos = problemImages.map((page, index) => ({ id: `${input.id}-de-${index + 1}`, width: page.width, height: page.height, page: index }));
   const workPhotos = workImages.map((page, index) => ({ id: `${input.id}-bai-${index + 1}`, width: page.width, height: page.height, page: index }));
   if (session.stage === 'problem_capture') send({ type: 'problem_photos', photos: problemPhotos });
-  if (problemRead === 'b' && session.stage === 'problem_confirm') send({ type: 'problem_read_request' });
-  if (problemRead === 'b' && session.stage === 'problem_reading') {
+  if (problemRead !== 'none' && session.stage === 'problem_confirm') send({ type: 'problem_read_request' });
+  if (problemRead !== 'none' && session.stage === 'problem_reading') {
     const outcome = await readProblemPages({ count: problemImages.length, readers, signal, load: async (page) => problemImages[page]!, saved: session.problemPages ?? [], progress: () => {},
       timeoutMs: 420_000, checkpoint: async (reading) => { send({ type: 'problem_page', reading }); await input.checkpoint(session); } });
     send({ type: 'problem_read', outcome, ms: outcome.usage.latencyMs }); await input.checkpoint(session);
@@ -309,7 +309,7 @@ export async function runMvpSample(input: MvpInput) {
   let bComparison: ReturnType<typeof mvpReadComparisons>['bComparison'] | undefined;
   let confirmation: ReturnType<typeof simulateProblemConfirmation>;
   let confirmedCorrect: boolean;
-  if (problemRead === 'b') {
+  if (problemRead !== 'none') {
     const outcome = session.problemRead;
     if (!outcome) throw new Error('Checkpoint thiếu kết quả đọc đề.');
     ({ draft, readComparison, bComparison } = mvpReadComparisons(session, truth));
@@ -394,8 +394,8 @@ export async function runMvpSample(input: MvpInput) {
   const beforeAudit = auditWork(truth, observed, input.workTruth, reference, { parsed: parseWork(observed, vocabularyOf(session.spec!)), grade: before }, replay.alignment, rawComparison);
   const viewed = performance.now(); const result = resultView(session); const solution = solutionView(session.spec!, session.solution!);
   timings.view = performance.now() - viewed;
-  timings.problemRead = problemRead === 'b' ? session.timings.problemRead ?? 0 : 0;
-  if (problemRead === 'b') timings.figureDraft = session.timings.figureDraft ?? 0;
+  timings.problemRead = problemRead !== 'none' ? session.timings.problemRead ?? 0 : 0;
+  if (problemRead !== 'none') timings.figureDraft = session.timings.figureDraft ?? 0;
   timings.workRead = session.timings.workRead ?? 0;
   return { id: input.id, task: truth.task.type, source: 'synthetic-hw' as const, problemRead, expected: input.workTruth.expected,
     readComparison, bComparison, confirmedCorrect, solutionCheck, effort, problemQuestions: confirmation.questions,

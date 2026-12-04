@@ -25,7 +25,7 @@ export async function pairInputHash(pair: PairCase): Promise<string> {
   hash.update(JSON.stringify({ truth: pair.truth, lines: pair.lines, teacher: pair.teacher, work: pair.work ?? null }));
   return hash.digest('hex');
 }
-export async function runMvpPair(pair: PairCase, date: string, readers: Readers, signal: AbortSignal, checkpoint: (session: Awaited<ReturnType<typeof runMvpSample>>['session']) => Promise<void>, saved?: Session, prior?: Awaited<ReturnType<typeof runMvpSample>>, problemRead: 'none' | 'b' = 'none') {
+export async function runMvpPair(pair: PairCase, date: string, readers: Readers, signal: AbortSignal, checkpoint: (session: Awaited<ReturnType<typeof runMvpSample>>['session']) => Promise<void>, saved?: Session, prior?: Awaited<ReturnType<typeof runMvpSample>>, problemRead: 'none' | 'b' | 'gemini' = 'none') {
   const truthOnly = pair.problemFiles.length === 0;
   if (truthOnly && problemRead !== 'none') throw new Error('Missing problem images require --problem-read none');
   // The form flow needs a canvas. This is a blank local canvas, never an OCR input.

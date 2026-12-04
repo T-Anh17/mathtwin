@@ -42,6 +42,11 @@ export async function readProblem(images: PreparedImage[], deps: { reader: Visio
       if (!Number.isFinite(result.usage.latencyMs) || result.usage.latencyMs < 0
         || (result.usage.peakMemoryMb !== undefined && (!Number.isFinite(result.usage.peakMemoryMb) || result.usage.peakMemoryMb < 0))) return failure();
       usage.latencyMs += result.usage.latencyMs;
+      if (result.usage.gemini) {
+        const current = result.usage.gemini, prior = usage.gemini;
+        usage.gemini = { model: current.model, calls: (prior?.calls ?? 0) + current.calls,
+          confidence: [...(prior?.confidence ?? []), ...current.confidence] };
+      }
       if (result.usage.serverTimings) {
         const t = result.usage.serverTimings;
         if (![t.promptMs, t.predictedMs, t.promptTokens, t.predictedTokens].every((n) => Number.isFinite(n) && n >= 0)) return failure();
