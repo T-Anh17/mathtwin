@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "review": "All 140 DP-accepted base crops visually inspected locally; reject crops with meaningful neighboring-line ink. No truth labels edited.",
+  "excluded": [
+    {
+      "id": "real-09-p1-r5",
+      "imageSha256": "61253220a97d6bef24ff57d6c645f5933dcf90f490c214cd5a5d0d2211e79e27",
+      "reason": "neighboring-line-ink"
+    },
+    {
+      "id": "real-15-p0-r27",
+      "imageSha256": "dc6fe0e13b81b0060fd9b3599c530aae1ee3f0a071165fe0c6b6536dea84f9a1",
+      "reason": "neighboring-line-ink"
+    },
+    {
+      "id": "real-15-p0-r28",
+      "imageSha256": "e8796351666ebcd237276e0d174c9560305aa3b0b5062417b527c0a66bc970c2",
+      "reason": "neighboring-line-ink"
+    },
+    {
+      "id": "real-25-p0-r16",
+      "imageSha256": "91646afae1e57f57e750b9ef4ac45f013b147564b4534bb23ff09db0b836da8a",
+      "reason": "neighboring-line-ink"
+    },
+    {
+      "id": "real-29-p0-r17",
+      "imageSha256": "a36160d6126a2a4c9d96b203444f89ec1376a6f522dc71b4d63eb55826f197fb",
+      "reason": "neighboring-line-ink"
+    },
+    {
+      "id": "real-29-p0-r18",
+      "imageSha256": "3edf9f9067170f40b87177cb65a0c2d817ff9a8c2c6050650e62d65488533e43",
+      "reason": "neighboring-line-ink"
+    },
+    {
+      "id": "real-29-p0-r19",
+      "imageSha256": "bbf5fb5e7823359a35a85d1b53a0c6ebae4fa52a6915eaa3a99274496d8634a9",
+      "reason": "neighboring-line-ink"
+    },
+    {
+      "id": "real-29-p0-r21",
+      "imageSha256": "6983aaf84fbf863b21c2697ad1b9146556b0f43dbc62c47348655889f7367a5e",
+      "reason": "neighboring-line-ink"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/google/fonts",
+  "revision": "ea38d571f5afd617cab890d5e86377c75ced3e99",
+  "license": "SIL Open Font License 1.1",
+  "families": [
+    { "family": "patrickhand", "name": "Patrick Hand", "file": "PatrickHand-Regular.ttf", "sha256": "0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc", "licenseSha256": "377f4f9c19e935228552478eb68cc2ed82910988a60ba60e2ac73b09f32d02d1" },
+    { "family": "mali", "name": "Mali", "file": "Mali-Regular.ttf", "sha256": "e3212f0f9be130743d32a4f174b7d79628daa5db0d72ca4c63c799ae465597bb", "licenseSha256": "bc1175730d609233043cde47e48f69831f012e85537c5ec1a2cf4836757c1540" },
+    { "family": "sriracha", "name": "Sriracha", "file": "Sriracha-Regular.ttf", "sha256": "c3128c30cb21e8724b792586c87059d1b5eceae10d9957ba2ab26c80bbed3669", "licenseSha256": "1f00d1f970b4ea469b6936e599b599bb217edaab792e586658ef2e71cf438685" }
+  ]
+}
