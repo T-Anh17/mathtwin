@@ -13,11 +13,20 @@ import { pairWorkLines } from '../eval/dist/mvp/tools/eval/src/pair-data.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const split = JSON.parse(await readFile(join(here, 'split.json'), 'utf8'));
+if (createHash('sha256').update(await readFile(join(here, 'split.json'))).digest('hex') !== '8738356115dad72d24d17d48ede37c297b03b8808f23fbfd0fc571fead7c8577') throw new Error('Frozen validation split changed: STOP');
 const root = resolve(process.env.MATHTWIN_TRAIN_ROOT ?? 'D:/work_place/mathtwin-train');
 if (!/^D:\\/iu.test(root)) throw new Error('Artifacts must stay on D:');
-const synthetic = process.argv.length === 3 && process.argv[2] === '--synthetic';
-if (process.argv.length > 2 && !synthetic) throw new Error('Only --synthetic or no arguments are supported. Real input is fixed to split.json.');
-const original = join(root, 'original'), candidate = join(root, 'export');
+const args = process.argv.slice(2);
+let synthetic = false, fineTuned = false, candidate = join(root, 'export'), outputPath;
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--synthetic') synthetic = true;
+  else if (args[i] === '--fine-tuned') fineTuned = true;
+  else if (args[i] === '--candidate' && args[i + 1]) candidate = resolve(args[++i]);
+  else if (args[i] === '--output' && args[i + 1]) outputPath = resolve(args[++i]);
+  else throw new Error('Use [--synthetic] [--fine-tuned] [--candidate <D: directory>] [--output <D: JSON>]. Real input stays fixed to split.json.');
+}
+for (const path of [candidate, outputPath].filter(Boolean)) if (!/^D:\\/iu.test(path)) throw new Error('Artifacts must stay on D:');
+const original = join(root, 'original');
 const manifest = JSON.parse(await readFile(join(here, '../models/manifest.json'), 'utf8'));
 for (const entry of manifest.files.filter((file) => file.model === 'h')) {
   const data = await readFile(join(original, entry.filename));
@@ -42,6 +51,8 @@ const create = (directory) => HandwrittenLineReader.create(ort, { detector: join
 function metrics(observed, reference) {
   const score = { errors: 0, reference: 0, foldedErrors: 0, foldedReference: 0,
     digitLinesWrong: 0, confidentWrong: 0, confidentLines: 0, alignedGroups: 0, extraObserved: 0, missingTruth: 0 };
+  const thresholds = [.5, .6, .7, .8, .85, .9, .95, .97, .99, .995, .999, 1];
+  const confidence = thresholds.map((threshold) => ({ threshold, accepted: 0, wrong: 0 }));
   for (const group of alignWorkLines(observed, reference).groups) {
     const truth = reference.filter((line) => group.truth.includes(line.index) && !line.struck && ['solution', 'table'].includes(line.region));
     if (!group.truth.length) score.extraObserved += group.observed.length;
@@ -55,13 +66,16 @@ function metrics(observed, reference) {
     if (/\d/u.test(expected) && actual.match(/\d+/gu)?.join(',') !== expected.match(/\d+/gu)?.join(',')) score.digitLinesWrong++;
     // Group-level confidence is the minimum: merges are trusted only if all observed lines are trusted.
     const lines = observed.filter((line) => group.observed.includes(line.index));
+    if (lines.length) for (const bin of confidence) if (lines.every((line) => line.conf >= bin.threshold)) {
+      bin.accepted++; if (actual !== expected) bin.wrong++;
+    }
     if (lines.length && lines.every((line) => line.conf >= .85)) {
       score.confidentLines++;
       if (actual !== expected) score.confidentWrong++;
     }
     score.alignedGroups++;
   }
-  return score;
+  return { ...score, confidence };
 }
 
 async function safeFile(path, allowed) {
@@ -92,7 +106,12 @@ async function inputs() {
 const cases = await inputs(); // Fail before creating sessions or recording partial CER.
 const readers = [await create(original)];
 const rows = [];
-const output = join(root, 'logs', synthetic ? 'synthetic-comparison.json' : 'val-comparison.json');
+const output = outputPath ?? join(root, 'logs', synthetic ? 'synthetic-comparison.json' : 'val-comparison.json');
+const modelHashes = await Promise.all([original, candidate].map(async (directory) => {
+  const entries = await Promise.all(['encoder_fp16.onnx', 'decoder_fp16.onnx', 'vocab.txt'].map(async (name) =>
+    [name, createHash('sha256').update(await readFile(join(directory, name))).digest('hex')]));
+  return Object.fromEntries(entries);
+}));
 try {
   readers.push(await create(candidate));
   for (const item of cases) {
@@ -120,14 +139,19 @@ try {
   }
 } finally { await Promise.allSettled(readers.map((reader) => reader.close())); }
 const aggregate = (key) => rows.reduce((sum, row) => {
-  for (const [name, value] of Object.entries(row[key])) sum[name] = (sum[name] ?? 0) + value;
+  for (const [name, value] of Object.entries(row[key])) {
+    if (name === 'confidence') {
+      sum.confidence ??= value.map(({ threshold }) => ({ threshold, accepted: 0, wrong: 0 }));
+      value.forEach((bin, i) => { sum.confidence[i].accepted += bin.accepted; sum.confidence[i].wrong += bin.wrong; });
+    } else sum[name] = (sum[name] ?? 0) + value;
+  }
   return sum;
 }, {});
 const baseline = aggregate('baseline'), exported = aggregate('exported');
 if (!baseline.reference || !exported.reference) throw new Error('No reference characters; cannot claim CER parity');
 const deltaPoints = 100 * (exported.errors / exported.reference - baseline.errors / baseline.reference);
-const result = { synthetic, complete: true, baseline, exported, deltaPoints,
+const result = { synthetic, fineTuned, modelHashes, complete: true, baseline, exported, deltaPoints,
   equivalent: Math.abs(deltaPoints) <= .3, stopGate: Math.abs(deltaPoints) > 1, rows };
 await writeFile(output, JSON.stringify(result, null, 2));
 console.log(JSON.stringify({ output, deltaPoints, equivalent: result.equivalent, stopGate: result.stopGate }));
-if (result.stopGate) process.exitCode = 1;
+if (result.stopGate && !fineTuned) process.exitCode = 1;

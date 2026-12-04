@@ -15,11 +15,15 @@ import type { PairSource } from './pair-data.js';
 import { pairInputHash, runMvpPair } from './mvp-pairs.js';
 import { deviationReason } from './mvp-report.js';
 import { alignWorkLines, joinedText, readingText } from './work-alignment.js';
+import { createLocalH, localHIdentity } from './h-local.js';
 
 const root = resolve(process.cwd()), args = process.argv.slice(2);
 let source: PairSource | undefined, directory: string | undefined, date = new Date().toISOString().slice(0, 10), rescore = false, baseline: string | undefined, problemRead: 'none' | 'b' = 'none', engine: 'b' | 'h' = 'b', tag = '';
+let hModelDirectory: string | undefined, hDetectorDirectory: string | undefined, artifactDirectory: string | undefined;
+let allowMissingProblemImages = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--rescore' && !rescore) { rescore = true; continue; }
+  if (args[i] === '--allow-missing-problem-images' && !allowMissingProblemImages) { allowMissingProblemImages = true; continue; }
   const flag = args[i], value = args[++i];
   if (flag === '--source' && (value === 'real' || value === 'generated')) source = value;
   else if (flag === '--dir' && value) directory = value;
@@ -28,27 +32,36 @@ for (let i = 0; i < args.length; i++) {
   else if (flag === '--problem-read' && (value === 'none' || value === 'b')) problemRead = value;
   else if (flag === '--engine' && (value === 'b' || value === 'h')) engine = value;
   else if (flag === '--tag' && /^[a-z0-9-]+$/u.test(value ?? '')) tag = `-${value}`;
+  else if (flag === '--h-model-dir' && value) hModelDirectory = resolve(value);
+  else if (flag === '--h-detector-dir' && value) hDetectorDirectory = resolve(value);
+  else if (flag === '--artifacts' && value) artifactDirectory = resolve(value);
   else throw new Error('Dùng eval:mvp -- --source real|generated --dir <thư mục> [--engine b|h] [--date YYYY-MM-DD] [--baseline <report.json>] [--rescore] [--problem-read none|b].');
 }
 if (!source || !directory) throw new Error('Dùng eval:mvp -- --source real|generated --dir <thư mục> [--engine b|h] [--date YYYY-MM-DD] [--baseline <report.json>] [--rescore] [--problem-read none|b].');
-const pairs = await loadPairs(directory, source);
+if (allowMissingProblemImages && problemRead !== 'none') throw new Error('--allow-missing-problem-images requires --problem-read none');
+const pairs = await loadPairs(directory, source, { allowMissingProblemImages });
+if ((hModelDirectory || hDetectorDirectory) && engine !== 'h') throw new Error('Local H directories require --engine h');
+if (hDetectorDirectory && !hModelDirectory) throw new Error('--h-detector-dir requires --h-model-dir');
 if (!pairs.length) throw new Error('Thư mục cặp rỗng; không tạo kết quả độ chính xác giả.');
 const workReader = { contextSize: 8192, maxTokens: 3072, readTimeout: 600_000, timeoutMs: 780_000 };
-const config = { schema: 3, model: engine, maxImageSide: 768, workLineStrips: defaultWorkLineStripConfig, workReader, threads: 4, gpuLayers: 0, passes: 1 };
+const config = { schema: 3, model: engine, maxImageSide: 768, workLineStrips: defaultWorkLineStripConfig, workReader, threads: 4, gpuLayers: 0, passes: 1,
+  ...(allowMissingProblemImages ? { allowMissingProblemImages, truthOnlyProblemIds: pairs.filter((pair) => !pair.problemFiles.length).map((pair) => pair.id) } : {}),
+  ...(hModelDirectory ? { localH: { executionProvider: 'cpu', intraOpNumThreads: 2, ratio: 1.8, gap: 2.5, threshold: .3 } } : {}) };
 const serverPath = join(root, '.build-cache/llama-win/bin/llama-server.exe'), modelsDirectory = join(root, '.models');
-const identities = engine === 'b' ? await Promise.all([serverPath, join(modelsDirectory, 'b/Qwen3VL-2B-Instruct-Q4_K_M.gguf'), join(modelsDirectory, 'b/mmproj-Qwen3VL-2B-Instruct-F16.gguf')]
+const identities = hModelDirectory ? await localHIdentity(hModelDirectory, hDetectorDirectory ?? hModelDirectory) : engine === 'b' ? await Promise.all([serverPath, join(modelsDirectory, 'b/Qwen3VL-2B-Instruct-Q4_K_M.gguf'), join(modelsDirectory, 'b/mmproj-Qwen3VL-2B-Instruct-F16.gguf')]
   .map(async (path) => ({ path, size: (await stat(path)).size }))) : (JSON.parse(await readFile(join(root, 'tools/models/manifest.json'), 'utf8')) as { files: { model: string; filename: string; sha256: string }[] }).files.filter((file) => file.model === 'h' || file.model === 'c' && file.filename === 'det.onnx').map(({ filename, sha256 }) => ({ filename, sha256 }));
 const fingerprint = createHash('sha256').update(JSON.stringify({ config, identities })).update(await readFile(new URL(import.meta.url)))
+  .update(engine === 'h' && hModelDirectory ? await readFile(join(root, 'tools/eval/src/h-local.ts')) : '')
   .update(await readFile(join(root, 'packages/reader-llamacpp-shared/src/line-strips.ts')))
   .update(engine === 'h' ? (await Promise.all(['handwritten.ts', 'detection.ts', 'image.ts'].map((file) => readFile(join(root, 'packages/reader-ocr-shared/src', file), 'utf8')))).join('') : '').update(await readFile(join(root, 'apps/mobile/src/flow/work-reading.ts'))).digest('hex');
 const suffix = `${problemRead === 'none' ? '-none' : ''}${engine === 'h' ? '-h' : ''}${tag}`;
-const baselineCache = join(root, 'reports/.debug', `mvp-${source}-${date}`), cache = join(root, 'reports/.debug', `mvp-${source}-${date}${suffix}`);
-const output = join(root, 'reports', `mvp-${source}-${date}${suffix}`);
+const baselineCache = join(artifactDirectory ?? join(root, 'reports'), '.debug', `mvp-${source}-${date}`), cache = join(artifactDirectory ?? join(root, 'reports'), '.debug', `mvp-${source}-${date}${suffix}`);
+const output = join(artifactDirectory ?? join(root, 'reports'), `mvp-${source}-${date}${suffix}`);
 await mkdir(cache, { recursive: true });
 const atomic = async (path: string, value: unknown) => { await writeFile(path + '.tmp', JSON.stringify(value, null, 2) + '\n'); await rename(path + '.tmp', path); };
 const llama = engine === 'b' || problemRead === 'b' ? new LlamaCppReader({ model: 'b', serverPath, modelsDirectory, threads: 4, gpuLayers: 0, maxImageSide: 768, timeoutMs: 420_000, readTimeout: 300_000 }) : undefined;
 const lineLlama = engine === 'b' ? new LlamaCppReader({ model: 'b', serverPath, modelsDirectory, threads: 4, gpuLayers: 0, maxImageSide: defaultWorkLineStripConfig.maxLongEdge, ...workReader }) : undefined;
-const handwritten = engine === 'h' && !rescore ? await createNodeHandwrittenReader() : undefined;
+const handwritten = engine === 'h' && !rescore ? hModelDirectory ? await createLocalH(hModelDirectory, hDetectorDirectory ?? hModelDirectory) : await createNodeHandwrittenReader() : undefined;
 const text: TextReader = engine === 'h' ? (handwritten ?? { engine: 'cached-H', readLines: async () => { throw new Error('Rescore cannot call inference.'); } }) : { engine: lineLlama!.engine, readLines: async (images, signal, options) => {
   const result = await lineLlama!.readLines(images, signal, options), image = images[0]!;
   return { ...result, lines: result.lines.map((line) => ({ ...line, ...(line.box ? { box: line.box.map((value, axis) => value * 1000 / (axis % 2 ? image.height : image.width)) as [number, number, number, number] } : {}) })) };
@@ -141,6 +154,7 @@ for (const pair of pairs) {
   let saved: { fingerprint: string; inputHash: string; session?: import('../../../apps/mobile/src/flow/types.js').Session; row?: Awaited<ReturnType<typeof runMvpPair>> } | undefined;
   try { saved = JSON.parse(await readFile(priorPath, 'utf8')) as typeof saved; } catch (error) { if (!(error instanceof Error) || !('code' in error) || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   if (saved && saved.inputHash !== inputHash) throw new Error(`Checkpoint khác nhãn hoặc ảnh: ${pair.id}. Dùng --date mới.`);
+  if (saved && hModelDirectory && saved.fingerprint !== fingerprint && !rescore) throw new Error(`Checkpoint local H khác model hoặc mã: ${pair.id}. Dùng --tag mới.`);
   // A page-level checkpoint contains only raw reader state.  It is safe to
   // resume it after a local flow fix, and avoids spending a second B read.
   // Completed rows still remain tied to the exact implementation fingerprint.

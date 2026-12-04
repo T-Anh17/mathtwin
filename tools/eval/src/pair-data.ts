@@ -90,13 +90,15 @@ export function solutionRegion(lines: WorkLine[], page: number): WorkBox | undef
   return [Math.min(...boxes.map((box) => box[0])), Math.min(...boxes.map((box) => box[1])), Math.max(...boxes.map((box) => box[2])), Math.max(...boxes.map((box) => box[3]))];
 }
 
-export async function loadPairs(directory: string, source?: PairSource): Promise<PairCase[]> {
+export async function loadPairs(directory: string, source?: PairSource, options: { allowMissingProblemImages?: boolean } = {}): Promise<PairCase[]> {
   const entries = (await readdir(directory, { withFileTypes: true })).filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const pairs: PairCase[] = [];
   for (const entry of entries) {
     if (!pairId(entry.name)) throw new Error(`Mã cặp phải là mã vô danh dạng generated-01/real-01: ${entry.name}`);
     const folder = join(directory, entry.name), files = await readdir(folder);
-    const problemFiles = orderedImages(files, 'de', entry.name), workFiles = orderedImages(files, 'bai', entry.name);
+    const hasProblemImages = files.some((file) => image(file, 'de') !== null);
+    const problemFiles = options.allowMissingProblemImages && !hasProblemImages ? [] : orderedImages(files, 'de', entry.name);
+    const workFiles = orderedImages(files, 'bai', entry.name);
     const truth = await json(join(folder, 'truth.json')) as ProblemSpec;
     if (!validateSpec(truth).ok || Object.hasOwn(truth, 'uncertain')) throw new Error(`truth.json không hợp lệ hoặc có uncertain: ${entry.name}`);
     const lines = checkedLines(await json(join(folder, 'lines.json')), workFiles.length, entry.name);
@@ -105,6 +107,7 @@ export async function loadPairs(directory: string, source?: PairSource): Promise
     const meta = checkedMeta(await json(join(folder, 'meta.json')), entry.name);
     if (source && meta.source !== source) throw new Error(`Nguồn meta không khớp --source ${source}: ${entry.name}`);
     if (meta.sha256) for (const [file, expected] of Object.entries(meta.sha256)) {
+      if (options.allowMissingProblemImages && !problemFiles.length && image(file, 'de') !== null) continue;
       if (!files.includes(file) || createHash('sha256').update(await readFile(join(folder, file))).digest('hex') !== expected) throw new Error(`SHA-256 ảnh không khớp: ${entry.name}/${file}`);
     }
     let work: WorkTruth | undefined;

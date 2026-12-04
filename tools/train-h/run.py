@@ -163,6 +163,7 @@ def main():
     parser.add_argument('command', choices=['inspect', 'export', 'validate', 'infer', 'benchmark'])
     parser.add_argument('--root', type=Path, default=Path(os.environ.get('MATHTWIN_TRAIN_ROOT', r'D:\work_place\mathtwin-train')))
     parser.add_argument('--checkpoint', type=Path)
+    parser.add_argument('--output', type=Path)
     parser.add_argument('--image', type=Path)
     parser.add_argument('--steps', type=int, default=16)
     parser.add_argument('--width', type=int, default=320)
@@ -173,7 +174,9 @@ def main():
     if args.root.resolve().drive.upper() != 'D:':
         parser.error('Artifacts must stay on D:')
     torch.set_num_threads(2)
-    original, output = args.root / 'original', args.root / 'export'
+    original, output = args.root / 'original', args.output or args.root / 'export'
+    if output.resolve().drive.upper() != 'D:':
+        parser.error('Exports must stay on D:')
     vocab = validate_vocab(original / 'vocab.txt')
     model = load_model(args.checkpoint or original / 'best_ep11.pth').eval()
     if args.command == 'export':

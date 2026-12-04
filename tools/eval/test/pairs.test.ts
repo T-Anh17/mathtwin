@@ -1,4 +1,4 @@
-import { cp, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -47,5 +47,18 @@ describe('image pairs', () => {
     const row = await runMvpPair(pair, '2026-11-23', readers, new AbortController().signal, async () => {}, undefined, undefined, 'b');
     expect(problemReads).toBe(1); expect(workReads).toBe(2); expect(row.manualRegionPages).toEqual([0]);
     expect(row.session.problemPhotos).toHaveLength(1); expect(row.session.workPhotos).toHaveLength(1);
+    await unlink(join(pairFolder, 'de-1.png'));
+    await writeFile(join(pairFolder, 'meta.json'), text({ source: 'generated', capture: 'test', labeler: 'test', independentlyChecked: true,
+      sha256: { 'de-1.png': '0'.repeat(64) } }));
+    await expect(loadPairs(root, 'generated')).rejects.toThrow();
+    const truthOnly = (await loadPairs(root, 'generated', { allowMissingProblemImages: true }))[0]!;
+    expect(truthOnly.problemFiles).toEqual([]);
+    let figureReads = 0;
+    const manual = await runMvpPair(truthOnly, '2026-11-23', { ...readers,
+      figure: async () => { figureReads++; throw new Error('A missing problem page must never be read'); } },
+    new AbortController().signal, async () => {}, undefined, undefined, 'none');
+    expect(problemReads).toBe(1); expect(figureReads).toBe(0);
+    expect(manual.session.spec).toEqual(spec); expect(manual.session.workPhotos).toHaveLength(1);
+    await expect(runMvpPair(truthOnly, '2026-11-23', readers, new AbortController().signal, async () => {}, undefined, undefined, 'b')).rejects.toThrow('Missing problem images');
   });
 });

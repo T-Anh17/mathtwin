@@ -1,0 +1,1523 @@
+{
+  "provenance": {
+    "selectedRun": 2,
+    "selectedEpoch": 12,
+    "cer": 0.2087912087912088,
+    "selection": "minimum val-dev CER only; ties select earlier run/epoch",
+    "checkpointSha256": "799624012b8380207c1ec30ee1322755c7de5b0545bb8b4e19b5422a99773d63",
+    "cnnStateUnchanged": true,
+    "config": {
+      "root": "D:\\work_place\\mathtwin-train",
+      "run": 2,
+      "lr": 5e-06,
+      "epochs": 12,
+      "samples": 960,
+      "accumulation": 8,
+      "patience": 3,
+      "seed": 8301,
+      "freeze": "cnn",
+      "batch": 1,
+      "amp": "fp16 with fp32 forward retry on overflow",
+      "weightDecay": 0.01,
+      "maxGradNorm": 1,
+      "selection": "minimum full-page ONNX DP CER on frozen val-dev only",
+      "sampling": "exactly one third per source per epoch, shuffled cycles without replacement",
+      "datasetSha256": "02bf02c829bc95643b00f3fcfb6bdbc065eea46c728b87083a4bd5b581be9d2d",
+      "splitSha256": "8738356115dad72d24d17d48ede37c297b03b8808f23fbfd0fc571fead7c8577",
+      "initialCheckpointSha256": "f73bc43c152f882a7de3adc38be93901070ecc4b1bbf6ffa02440fd0906fa3ff",
+      "generalHandwritingData": false,
+      "gpu": "NVIDIA GeForce GTX 1650",
+      "torch": "2.5.1+cu121"
+    },
+    "files": [
+      {
+        "file": "det.onnx",
+        "bytes": 9929594,
+        "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+      },
+      {
+        "file": "encoder_fp16.onnx",
+        "bytes": 56709544,
+        "sha256": "1a8a27ad2e2e7f69d798286a1e9e2dafa8ad86a1da87cf0d91f020cbea6c85cf"
+      },
+      {
+        "file": "decoder_fp16.onnx",
+        "bytes": 19857474,
+        "sha256": "37436990ce4a0e850e9e11f13974a264665bf1ce663c190beb92e8f5bfd1cd81"
+      },
+      {
+        "file": "vocab.txt",
+        "bytes": 701,
+        "sha256": "17f72cc46a4c2ac47bde547964df342d5b110eb325b3018940df173f43438da1"
+      }
+    ],
+    "nativeExplicitParityPassed": true,
+    "onnxNativeMaxAbsBudget": 0.1,
+    "scripts": {
+      "train.py": "7543fe765d82e08a83a77e5d6fa69182ef1f1cc37d2f7577d90223a53c5893ca",
+      "run.py": "c720eaade33bd24ba9c8345175ded5b6d933a24606a2055244cd8754f8d5dde9",
+      "model.py": "aa87e4a470da26a77ba9a9e546d2cf46a89e22f4bbe9d0f5c2fadf66bfce9b17",
+      "compare.mjs": "28fffc8ad145ae94c8133c67196ac71d4cdb6823566a457f6e87e85f3c62cf7c",
+      "finalize.py": "83cc57186dd6ff411946f6d2f40ea17143c20777bc8bdfae6d7eff3a3ca0ef78"
+    }
+  },
+  "comparison": {
+    "synthetic": false,
+    "fineTuned": true,
+    "modelHashes": [
+      {
+        "encoder_fp16.onnx": "76d0f32db0b8e2e9fe511fc8f2fabc4714279056446f71e019889252a33cc585",
+        "decoder_fp16.onnx": "9074104e8bf7f78da53f5fc003cae1ef4c54b4c811069fa893c41980d13531c1",
+        "vocab.txt": "17f72cc46a4c2ac47bde547964df342d5b110eb325b3018940df173f43438da1"
+      },
+      {
+        "encoder_fp16.onnx": "1a8a27ad2e2e7f69d798286a1e9e2dafa8ad86a1da87cf0d91f020cbea6c85cf",
+        "decoder_fp16.onnx": "37436990ce4a0e850e9e11f13974a264665bf1ce663c190beb92e8f5bfd1cd81",
+        "vocab.txt": "17f72cc46a4c2ac47bde547964df342d5b110eb325b3018940df173f43438da1"
+      }
+    ],
+    "complete": true,
+    "baseline": {
+      "errors": 335,
+      "reference": 1274,
+      "foldedErrors": 319,
+      "foldedReference": 1274,
+      "digitLinesWrong": 7,
+      "confidentWrong": 3,
+      "confidentLines": 7,
+      "alignedGroups": 38,
+      "extraObserved": 111,
+      "missingTruth": 0,
+      "confidence": [
+        {
+          "threshold": 0.5,
+          "accepted": 24,
+          "wrong": 19
+        },
+        {
+          "threshold": 0.6,
+          "accepted": 12,
+          "wrong": 7
+        },
+        {
+          "threshold": 0.7,
+          "accepted": 10,
+          "wrong": 5
+        },
+        {
+          "threshold": 0.8,
+          "accepted": 8,
+          "wrong": 4
+        },
+        {
+          "threshold": 0.85,
+          "accepted": 7,
+          "wrong": 3
+        },
+        {
+          "threshold": 0.9,
+          "accepted": 6,
+          "wrong": 2
+        },
+        {
+          "threshold": 0.95,
+          "accepted": 0,
+          "wrong": 0
+        },
+        {
+          "threshold": 0.97,
+          "accepted": 0,
+          "wrong": 0
+        },
+        {
+          "threshold": 0.99,
+          "accepted": 0,
+          "wrong": 0
+        },
+        {
+          "threshold": 0.995,
+          "accepted": 0,
+          "wrong": 0
+        },
+        {
+          "threshold": 0.999,
+          "accepted": 0,
+          "wrong": 0
+        },
+        {
+          "threshold": 1,
+          "accepted": 0,
+          "wrong": 0
+        }
+      ],
+      "ms": 45996.9349,
+      "lines": 178
+    },
+    "exported": {
+      "errors": 266,
+      "reference": 1274,
+      "foldedErrors": 247,
+      "foldedReference": 1274,
+      "digitLinesWrong": 7,
+      "confidentWrong": 3,
+      "confidentLines": 9,
+      "alignedGroups": 38,
+      "extraObserved": 111,
+      "missingTruth": 0,
+      "confidence": [
+        {
+          "threshold": 0.5,
+          "accepted": 23,
+          "wrong": 16
+        },
+        {
+          "threshold": 0.6,
+          "accepted": 14,
+          "wrong": 8
+        },
+        {
+          "threshold": 0.7,
+          "accepted": 13,
+          "wrong": 7
+        },
+        {
+          "threshold": 0.8,
+          "accepted": 10,
+          "wrong": 4
+        },
+        {
+          "threshold": 0.85,
+          "accepted": 9,
+          "wrong": 3
+        },
+        {
+          "threshold": 0.9,
+          "accepted": 7,
+          "wrong": 2
+        },
+        {
+          "threshold": 0.95,
+          "accepted": 5,
+          "wrong": 1
+        },
+        {
+          "threshold": 0.97,
+          "accepted": 1,
+          "wrong": 1
+        },
+        {
+          "threshold": 0.99,
+          "accepted": 0,
+          "wrong": 0
+        },
+        {
+          "threshold": 0.995,
+          "accepted": 0,
+          "wrong": 0
+        },
+        {
+          "threshold": 0.999,
+          "accepted": 0,
+          "wrong": 0
+        },
+        {
+          "threshold": 1,
+          "accepted": 0,
+          "wrong": 0
+        }
+      ],
+      "ms": 42951.434899999986,
+      "lines": 179
+    },
+    "deltaPoints": -5.416012558869701,
+    "equivalent": false,
+    "stopGate": true,
+    "rows": [
+      {
+        "id": "real-03",
+        "pages": 1,
+        "imageHashes": [
+          "ad10c3f5590c221c7485471075bba5b5d54953616df9e3b395e8971f2395c1a4"
+        ],
+        "baseline": {
+          "errors": 6,
+          "reference": 35,
+          "foldedErrors": 4,
+          "foldedReference": 35,
+          "digitLinesWrong": 0,
+          "confidentWrong": 0,
+          "confidentLines": 0,
+          "alignedGroups": 1,
+          "extraObserved": 15,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 5888.474200000001,
+          "lines": 21
+        },
+        "exported": {
+          "errors": 6,
+          "reference": 35,
+          "foldedErrors": 5,
+          "foldedReference": 35,
+          "digitLinesWrong": 0,
+          "confidentWrong": 0,
+          "confidentLines": 0,
+          "alignedGroups": 1,
+          "extraObserved": 15,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 5505.2842,
+          "lines": 22
+        },
+        "exactText": false
+      },
+      {
+        "id": "real-07",
+        "pages": 1,
+        "imageHashes": [
+          "ec083b61fc5114c8846e9d0e14ddc09cda0cefcf77d15f69afcbcbe68f374f64"
+        ],
+        "baseline": {
+          "errors": 1,
+          "reference": 37,
+          "foldedErrors": 1,
+          "foldedReference": 37,
+          "digitLinesWrong": 0,
+          "confidentWrong": 0,
+          "confidentLines": 1,
+          "alignedGroups": 2,
+          "extraObserved": 16,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 2,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 6436.282700000002,
+          "lines": 23
+        },
+        "exported": {
+          "errors": 0,
+          "reference": 37,
+          "foldedErrors": 0,
+          "foldedReference": 37,
+          "digitLinesWrong": 0,
+          "confidentWrong": 0,
+          "confidentLines": 1,
+          "alignedGroups": 2,
+          "extraObserved": 16,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 2,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 5924.883599999997,
+          "lines": 23
+        },
+        "exactText": false
+      },
+      {
+        "id": "real-23",
+        "pages": 1,
+        "imageHashes": [
+          "01af4fffddf6def61d7c66108f5c181de01b0ec142d857b1cecbefc5c39f8827"
+        ],
+        "baseline": {
+          "errors": 40,
+          "reference": 147,
+          "foldedErrors": 38,
+          "foldedReference": 147,
+          "digitLinesWrong": 0,
+          "confidentWrong": 1,
+          "confidentLines": 1,
+          "alignedGroups": 5,
+          "extraObserved": 15,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 4,
+              "wrong": 4
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 3,
+              "wrong": 3
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 2,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 2,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 5453.250199999999,
+          "lines": 23
+        },
+        "exported": {
+          "errors": 27,
+          "reference": 147,
+          "foldedErrors": 24,
+          "foldedReference": 147,
+          "digitLinesWrong": 0,
+          "confidentWrong": 1,
+          "confidentLines": 1,
+          "alignedGroups": 5,
+          "extraObserved": 15,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 4,
+              "wrong": 4
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 5612.518199999999,
+          "lines": 23
+        },
+        "exactText": false
+      },
+      {
+        "id": "real-33",
+        "pages": 1,
+        "imageHashes": [
+          "5d581cbd52786ace7011c883ed85712a1d9ed188fd3d8d7929862fd677c3be00"
+        ],
+        "baseline": {
+          "errors": 40,
+          "reference": 217,
+          "foldedErrors": 39,
+          "foldedReference": 217,
+          "digitLinesWrong": 1,
+          "confidentWrong": 1,
+          "confidentLines": 1,
+          "alignedGroups": 6,
+          "extraObserved": 18,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 6,
+              "wrong": 5
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 3,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 3,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 7208.532500000001,
+          "lines": 27
+        },
+        "exported": {
+          "errors": 35,
+          "reference": 217,
+          "foldedErrors": 35,
+          "foldedReference": 217,
+          "digitLinesWrong": 1,
+          "confidentWrong": 0,
+          "confidentLines": 2,
+          "alignedGroups": 6,
+          "extraObserved": 18,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 5,
+              "wrong": 3
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 4,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 4,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 2,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 2,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 1,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 7256.3821000000025,
+          "lines": 27
+        },
+        "exactText": false
+      },
+      {
+        "id": "real-35",
+        "pages": 1,
+        "imageHashes": [
+          "be26fc1cf3d4769351920ee1dbb598e8c8b565263a9ab23726ed5de582416cf9"
+        ],
+        "baseline": {
+          "errors": 176,
+          "reference": 656,
+          "foldedErrors": 166,
+          "foldedReference": 656,
+          "digitLinesWrong": 5,
+          "confidentWrong": 1,
+          "confidentLines": 1,
+          "alignedGroups": 16,
+          "extraObserved": 24,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 7,
+              "wrong": 7
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 2,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 15098.3972,
+          "lines": 51
+        },
+        "exported": {
+          "errors": 161,
+          "reference": 656,
+          "foldedErrors": 147,
+          "foldedReference": 656,
+          "digitLinesWrong": 5,
+          "confidentWrong": 2,
+          "confidentLines": 2,
+          "alignedGroups": 16,
+          "extraObserved": 24,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 6,
+              "wrong": 6
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 4,
+              "wrong": 4
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 4,
+              "wrong": 4
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 3,
+              "wrong": 3
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 2,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 1,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 12813.904299999995,
+          "lines": 51
+        },
+        "exactText": false
+      },
+      {
+        "id": "real-41",
+        "pages": 1,
+        "imageHashes": [
+          "64da757d429ae217945232ec4852e06f17c68e2bdacd9b8a15198d7987558c63"
+        ],
+        "baseline": {
+          "errors": 72,
+          "reference": 182,
+          "foldedErrors": 71,
+          "foldedReference": 182,
+          "digitLinesWrong": 1,
+          "confidentWrong": 0,
+          "confidentLines": 3,
+          "alignedGroups": 8,
+          "extraObserved": 23,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 5,
+              "wrong": 2
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 5911.998099999997,
+          "lines": 33
+        },
+        "exported": {
+          "errors": 37,
+          "reference": 182,
+          "foldedErrors": 36,
+          "foldedReference": 182,
+          "digitLinesWrong": 1,
+          "confidentWrong": 0,
+          "confidentLines": 3,
+          "alignedGroups": 8,
+          "extraObserved": 23,
+          "missingTruth": 0,
+          "confidence": [
+            {
+              "threshold": 0.5,
+              "accepted": 6,
+              "wrong": 3
+            },
+            {
+              "threshold": 0.6,
+              "accepted": 4,
+              "wrong": 1
+            },
+            {
+              "threshold": 0.7,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.8,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.85,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.9,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.95,
+              "accepted": 3,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.97,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.99,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.995,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 0.999,
+              "accepted": 0,
+              "wrong": 0
+            },
+            {
+              "threshold": 1,
+              "accepted": 0,
+              "wrong": 0
+            }
+          ],
+          "ms": 5838.462499999994,
+          "lines": 33
+        },
+        "exactText": false
+      }
+    ]
+  },
+  "endToEnd": {
+    "baseline": {
+      "matched": 5,
+      "questionsPerPage": 12.333333333333334,
+      "questions": 74,
+      "reviews": 5,
+      "reviewEdits": 3,
+      "insufficient": 0,
+      "needsConfirmation": 1,
+      "falseWrong": 0,
+      "falseCorrect": 0,
+      "rows": [
+        {
+          "id": "real-03",
+          "expected": "DUNG",
+          "finalVerdict": "DUNG",
+          "workPages": 1,
+          "machineMs": 9193.189799999998,
+          "workReadMs": 8886.3364,
+          "cerErrors": 6,
+          "cerReference": 35,
+          "digitLinesWrong": 0,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-07",
+          "expected": "DUNG",
+          "finalVerdict": "DUNG",
+          "workPages": 1,
+          "machineMs": 6864.939700000001,
+          "workReadMs": 6662.294899999999,
+          "cerErrors": 1,
+          "cerReference": 37,
+          "digitLinesWrong": 0,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-23",
+          "expected": "DUNG",
+          "finalVerdict": "DUNG",
+          "workPages": 1,
+          "machineMs": 7545.9281999999985,
+          "workReadMs": 7323.838400000001,
+          "cerErrors": 40,
+          "cerReference": 147,
+          "digitLinesWrong": 0,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-33",
+          "expected": "DUNG",
+          "finalVerdict": "DUNG",
+          "workPages": 1,
+          "machineMs": 9387.903500000004,
+          "workReadMs": 8714.0513,
+          "cerErrors": 40,
+          "cerReference": 217,
+          "digitLinesWrong": 1,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-35",
+          "expected": "SAI",
+          "finalVerdict": "CAN_XAC_NHAN",
+          "workPages": 1,
+          "machineMs": 30120.870699999992,
+          "workReadMs": 27753.203999999998,
+          "cerErrors": 176,
+          "cerReference": 656,
+          "digitLinesWrong": 5,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-41",
+          "expected": "SAI",
+          "finalVerdict": "SAI",
+          "workPages": 1,
+          "machineMs": 7746.397000000012,
+          "workReadMs": 7376.2978,
+          "cerErrors": 72,
+          "cerReference": 182,
+          "digitLinesWrong": 1,
+          "retriedBands": 0,
+          "predictedTokens": []
+        }
+      ]
+    },
+    "h2": {
+      "matched": 6,
+      "questionsPerPage": 11.833333333333334,
+      "questions": 71,
+      "reviews": 6,
+      "reviewEdits": 10,
+      "insufficient": 0,
+      "needsConfirmation": 0,
+      "falseWrong": 0,
+      "falseCorrect": 0,
+      "rows": [
+        {
+          "id": "real-03",
+          "expected": "DUNG",
+          "finalVerdict": "DUNG",
+          "workPages": 1,
+          "machineMs": 5869.6059000000005,
+          "workReadMs": 5667.9295,
+          "cerErrors": 6,
+          "cerReference": 35,
+          "digitLinesWrong": 0,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-07",
+          "expected": "DUNG",
+          "finalVerdict": "DUNG",
+          "workPages": 1,
+          "machineMs": 5573.125900000002,
+          "workReadMs": 5379.631700000001,
+          "cerErrors": 0,
+          "cerReference": 37,
+          "digitLinesWrong": 0,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-23",
+          "expected": "DUNG",
+          "finalVerdict": "DUNG",
+          "workPages": 1,
+          "machineMs": 5761.115900000006,
+          "workReadMs": 5582.630200000001,
+          "cerErrors": 27,
+          "cerReference": 147,
+          "digitLinesWrong": 0,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-33",
+          "expected": "DUNG",
+          "finalVerdict": "DUNG",
+          "workPages": 1,
+          "machineMs": 8063.102200000005,
+          "workReadMs": 7377.5491,
+          "cerErrors": 35,
+          "cerReference": 217,
+          "digitLinesWrong": 1,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-35",
+          "expected": "SAI",
+          "finalVerdict": "SAI",
+          "workPages": 1,
+          "machineMs": 22409.4407,
+          "workReadMs": 19363.6917,
+          "cerErrors": 161,
+          "cerReference": 656,
+          "digitLinesWrong": 5,
+          "retriedBands": 0,
+          "predictedTokens": []
+        },
+        {
+          "id": "real-41",
+          "expected": "SAI",
+          "finalVerdict": "SAI",
+          "workPages": 1,
+          "machineMs": 11873.408900000002,
+          "workReadMs": 11112.332000000002,
+          "cerErrors": 37,
+          "cerReference": 182,
+          "digitLinesWrong": 1,
+          "retriedBands": 0,
+          "predictedTokens": []
+        }
+      ]
+    }
+  },
+  "calibration": {
+    "recommendedConfThreshold": 0.85,
+    "referenceThreshold": 0.85,
+    "selection": "lowest threshold >= .85 with nonzero coverage, wrong count and wrong/accepted no worse than original h at .85",
+    "validationOnly": true,
+    "appliedToApp": false,
+    "appliedToMatchedEvaluation": 0.85,
+    "baseline": [
+      {
+        "threshold": 0.5,
+        "accepted": 24,
+        "wrong": 19
+      },
+      {
+        "threshold": 0.6,
+        "accepted": 12,
+        "wrong": 7
+      },
+      {
+        "threshold": 0.7,
+        "accepted": 10,
+        "wrong": 5
+      },
+      {
+        "threshold": 0.8,
+        "accepted": 8,
+        "wrong": 4
+      },
+      {
+        "threshold": 0.85,
+        "accepted": 7,
+        "wrong": 3
+      },
+      {
+        "threshold": 0.9,
+        "accepted": 6,
+        "wrong": 2
+      },
+      {
+        "threshold": 0.95,
+        "accepted": 0,
+        "wrong": 0
+      },
+      {
+        "threshold": 0.97,
+        "accepted": 0,
+        "wrong": 0
+      },
+      {
+        "threshold": 0.99,
+        "accepted": 0,
+        "wrong": 0
+      },
+      {
+        "threshold": 0.995,
+        "accepted": 0,
+        "wrong": 0
+      },
+      {
+        "threshold": 0.999,
+        "accepted": 0,
+        "wrong": 0
+      },
+      {
+        "threshold": 1,
+        "accepted": 0,
+        "wrong": 0
+      }
+    ],
+    "h2": [
+      {
+        "threshold": 0.5,
+        "accepted": 23,
+        "wrong": 16
+      },
+      {
+        "threshold": 0.6,
+        "accepted": 14,
+        "wrong": 8
+      },
+      {
+        "threshold": 0.7,
+        "accepted": 13,
+        "wrong": 7
+      },
+      {
+        "threshold": 0.8,
+        "accepted": 10,
+        "wrong": 4
+      },
+      {
+        "threshold": 0.85,
+        "accepted": 9,
+        "wrong": 3
+      },
+      {
+        "threshold": 0.9,
+        "accepted": 7,
+        "wrong": 2
+      },
+      {
+        "threshold": 0.95,
+        "accepted": 5,
+        "wrong": 1
+      },
+      {
+        "threshold": 0.97,
+        "accepted": 1,
+        "wrong": 1
+      },
+      {
+        "threshold": 0.99,
+        "accepted": 0,
+        "wrong": 0
+      },
+      {
+        "threshold": 0.995,
+        "accepted": 0,
+        "wrong": 0
+      },
+      {
+        "threshold": 0.999,
+        "accepted": 0,
+        "wrong": 0
+      },
+      {
+        "threshold": 1,
+        "accepted": 0,
+        "wrong": 0
+      }
+    ]
+  },
+  "gates": {
+    "cerReductionAtLeast3Points": true,
+    "digitErrorsNotIncreased": true,
+    "silentWrongCountNotIncreased": true,
+    "silentWrongRateNotIncreased": true,
+    "zeroFalseWrong": true,
+    "zeroFalseCorrect": true
+  },
+  "readyForClaudeHiddenEvaluation": true
+}
