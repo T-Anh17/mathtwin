@@ -25,12 +25,12 @@ function photoWork(lines: WorkLine[]): Session {
 const truth: WorkTruth = { claims: [{ type: 'vertex_count', value: 2, step: 1, raw: 'Có 2 đỉnh.' }], lineOf: { '1': [0] }, prose: [], expected: { verdict: 'DUNG' } };
 
 describe('MVP evaluator, fake adapters only', () => {
-  it('runs photo flow to result, persists pages and requires the real review gate', async () => {
+  it.each(['b', 'gemini'] as const)('runs %s photo flow to result, persists pages and requires the real review gate', async (problemRead) => {
     const image: PreparedImage = { width: 20, height: 20, pixels: new Uint8ClampedArray(1600).fill(255) };
     const draft: ReadDraft = { representation: 'figure', directed: false, vertices: [{ label: 'A', conf: 1, box: [100, 100, 150, 150] }, { label: 'B', conf: 1, box: [500, 100, 550, 150] }],
       edges: [{ u: 'A', v: 'B', w: 3, wAlternatives: [], name: null, conf: 1 }], statedFacts: { vertexCount: null, edgeCount: null, weightUnit: null }, question: null, unreadable: [] };
     const checkpoints: Session[] = [];
-    const input: MvpInput = { id: 'fake', date: '2026-11-18', image, truth: spec, reference: [line('Có 2 đỉnh.')], workTruth: truth,
+    const input: MvpInput = { id: 'fake', date: '2026-11-18', image, truth: spec, reference: [line('Có 2 đỉnh.')], workTruth: truth, problemRead,
       region: [0, 600, 1000, 1000], figure: { version: 1, width: 20, height: 20, box: [0, 0, 20, 20], crossings: [],
         vertices: [{ id: 'A', label: 'A', center: [2.5, 2.5], labelBox: [1, 1, 4, 4], contours: [], style: '', gap: 0 },
           { id: 'B', label: 'B', center: [10.5, 2.5], labelBox: [9, 1, 12, 4], contours: [], style: '', gap: 0 }],
