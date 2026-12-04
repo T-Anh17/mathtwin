@@ -8,6 +8,7 @@ import { fold, language, sameQuestion, symbols } from './text.js';
 import { parseTable, tableLike } from './table.js';
 import { clauseEvidence, readingConfidence, stepConfidence } from './confidence.js';
 import { strikeUncertain } from '../strikes.js';
+import { transparentSkip } from './continuation.js';
 import { parseNarrative } from './narrative.js';
 import type { NumberedRoutes } from './narrative.js';
 import { copyUnderstanding, initialUnderstanding, recordUnderstanding, understandingClaims, tspTable, tourConclusion, inlineConversion } from './understanding.js';
@@ -236,7 +237,7 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
     const ignored = ignoredReason(line);
     if (ignored) {
       parsed.ignored.push({ line: line.index, reason: ignored });
-      if (ignored === 'empty') {
+      if (ignored === 'empty' || transparentSkip(line, vocab)) {
         if (postmanSum) context.postmanSum = postmanSum;
         if (postmanHeading) context.postmanHeading = postmanHeading;
         if (walk) context.walk = walk;
@@ -270,7 +271,7 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
     for (let position = i; position < ordered.length && narrativeLines.length < 6; position++) {
       const next = ordered[position]!;
       const reason = ignoredReason(next);
-      if (reason === 'empty') continue;
+      if (reason === 'empty' || transparentSkip(next, vocab)) continue;
       if (reason || tableLines.has(next.index)) { narrativeBarrier = position; break; }
       narrativeLines.push(next);
       narrativePositions.push(position);
@@ -325,7 +326,10 @@ export function parsePrimary(lines: WorkLine[], vocab: WorkVocabulary, opts?: { 
         numberedRoutes.set(route.number, previous === undefined ? route.vertices : null);
       }
       const end = narrativePositions[narrative.count - 1]!;
-      for (const source of ordered.slice(i, end + 1)) if (ignoredReason(source) === 'empty') parsed.ignored.push({ line: source.index, reason: 'empty' });
+      for (const source of ordered.slice(i, end + 1)) {
+        const reason = ignoredReason(source);
+        if (reason === 'empty' || transparentSkip(source, vocab)) parsed.ignored.push({ line: source.index, reason: reason ?? 'prose' });
+      }
       i = end;
       continue;
     }

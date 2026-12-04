@@ -7,7 +7,8 @@ import { namedWalk } from './named-walk.js';
 import { proseClause } from './prose.js';
 import { educationalSlots } from './educational-slots.js';
 import { listItems } from './syntax.js';
-import { traversalSlots } from './traversal-slots.js';
+import { returnLegSlots, traversalSlots } from './traversal-slots.js';
+import { structuralSlots } from './structural-slots.js';
 
 type Pairing = Extract<ClaimBody, { type: 'postman_pairing' }>;
 export interface UnderstandingContext {
@@ -147,6 +148,10 @@ export function understandingClaims(input: string, vocab: WorkVocabulary, state:
   catch (error) { if (error instanceof LabelError) return null; throw error; }
 }
 function readUnderstandingClaims(input: string, vocab: WorkVocabulary, state: UnderstandingContext): ClaimBody[] | null | undefined {
+  const structural = structuralSlots(input, vocab);
+  if (structural !== undefined) return structural;
+  const returnLeg = returnLegSlots(input, vocab);
+  if (returnLeg !== undefined) return returnLeg;
   if (vocab.task === 'shortest_path' && /^(?:ghi lai:\s*)?(?:nhan|khoang cach|do dai)\b/u.test(fold(input))) return undefined;
   const named = namedWalk(input, vocab);
   if (named !== undefined) return named;
