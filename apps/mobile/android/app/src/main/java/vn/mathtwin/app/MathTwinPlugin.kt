@@ -6,6 +6,8 @@ import android.os.Build
 import android.os.Environment
 import android.util.Base64
 import android.view.WindowManager
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -38,6 +40,30 @@ private class DatasetFailure(
 
 @CapacitorPlugin(name = "MathTwin")
 class MathTwinPlugin : Plugin() {
+    // No plaintext fallback: task() returns only a fixed error code if Keystore/storage fails.
+    private fun onlinePreferences() = EncryptedSharedPreferences.create(
+        context, "gemini_credentials",
+        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
+    @PluginMethod fun readOnlineConfig(call: PluginCall) = task(call) {
+        val prefs = onlinePreferences()
+        JSONObject().put("apiKey", prefs.getString("apiKey", "") ?: "")
+            .put("enabled", prefs.getBoolean("enabled", false))
+            .put("consent", prefs.getBoolean("consent", false))
+    }
+    @PluginMethod fun writeOnlineConfig(call: PluginCall) = task(call) {
+        val key = call.getString("apiKey") ?: throw MobileFailure("native_error")
+        if (key.isNotEmpty() && !key.matches(Regex("[A-Za-z0-9_-]{8,256}"))) throw MobileFailure("native_error")
+        val consent = call.getBoolean("consent") == true
+        val editor = onlinePreferences().edit()
+        if (key.isEmpty()) editor.remove("apiKey") else editor.putString("apiKey", key)
+        if (!editor.putBoolean("consent", consent)
+            .putBoolean("enabled", key.isNotEmpty() && consent && call.getBoolean("enabled") == true).commit())
+            throw MobileFailure("native_error")
+        null
+    }
     private lateinit var store: ModelStore
     private lateinit var server: ServerRuntime
     private lateinit var lifecycle: BenchmarkLifecycle

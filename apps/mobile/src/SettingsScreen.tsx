@@ -9,10 +9,13 @@ import type { Tab } from './product-types.js';
 import type { StorageUsage } from './flow/store.js';
 import './settings.css';
 import { preferredHandwritingModel } from './handwriting-model.js';
+import { OnlineSettings } from './OnlineSettings.js';
+import type { OnlineAccess } from './online-access.js';
 
 export type ModelControls = Pick<MobilePlugin, 'models' | 'download' | 'cancelDownload' | 'deleteModel'> & Partial<Pick<MobilePlugin, 'importModel'>>;
 export function SettingsScreen({ onNavigate, onBenchmark, onDemo, onResume, modelApi, usage, onClear, busy = false, problemReaderEnabled = false, onProblemReaderEnabled,
-  developerMode = false, onDeveloperMode }: {
+  developerMode = false, onDeveloperMode, onlineAccess, preview }: {
+  onlineAccess?: OnlineAccess; preview?: boolean;
   onNavigate: (tab: Tab) => void; onBenchmark: () => void; onDemo?: () => void; onResume?: () => void;
   modelApi?: ModelControls; usage?: StorageUsage; onClear?: () => Promise<void>; busy?: boolean;
   problemReaderEnabled?: boolean; onProblemReaderEnabled?: (enabled: boolean) => void;
@@ -44,6 +47,7 @@ export function SettingsScreen({ onNavigate, onBenchmark, onDemo, onResume, mode
   const disabled = busy || working;
   return <div className="screen settings-screen"><div className="topbar" style={{ paddingLeft: 16 }}><h1>{productVi.settings}</h1></div><div className="content">
     {onResume && <button className="btn btn-outline btn-block" disabled={disabled} onClick={onResume}>{m.resumeGrading}</button>}
+    {onlineAccess && <OnlineSettings access={onlineAccess} preview={preview ?? false} disabled={disabled}/>}
     <h2 className="section-title">{m.models}</h2><p>{m.downloadNote}</p>
     {developerMode && <label className="settings-toggle"><input type="checkbox" checked={problemReaderEnabled} disabled={disabled || !onProblemReaderEnabled}
       onChange={(event) => onProblemReaderEnabled?.(event.target.checked)}/>{m.enableProblemReader}</label>}

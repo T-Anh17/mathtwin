@@ -3,6 +3,8 @@ import type { PreparedImage, ReadDraft, ReadOutcome, TextReader } from '@mathtwi
 
 export type FigureDraftRunner = (image: PreparedImage, signal: AbortSignal) => Promise<ReadDraft>;
 export interface Readers {
+  onlineProblem?: () => boolean;
+  onlineReason?: () => string | undefined;
   text: TextReader;
   problem: (photos: PreparedImage[], signal?: AbortSignal) => Promise<ReadOutcome>;
   figure?: FigureDraftRunner;

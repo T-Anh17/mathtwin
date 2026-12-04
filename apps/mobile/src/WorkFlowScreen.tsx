@@ -25,6 +25,7 @@ import type { Readers } from './flow/reading.js';
 import type { PhotoStore } from './flow/store.js';
 import type { Session, SessionEvent } from './flow/types.js';
 import './work.css';
+import { ReaderNotice } from './ReaderNotice.js';
 
 function blobOf(data: string): Blob {
   const [header, body] = data.split(',');
@@ -109,8 +110,13 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
     try { await onEvent({ type: 'work_capture_photos', photos }); }
     catch (error) { await photoStore.remove(ref.id); throw error; }
   };
-  const banner = <>{!s.quickPhoto && <p className="text-xs muted">{sessionVi.stages[s.stage]}</p>}{preview && <p className="banner" role="status">{problemVi.preview}</p>}</>;
-  const alert = error && <p className="banner banner-error" role="alert">{error}</p>;
+  const banner = <>{!s.quickPhoto && <p className="text-xs muted">{sessionVi.stages[s.stage]}</p>}{preview && <p className="banner" role="status">{problemVi.preview}</p>}
+    {s.workPages?.map((p) => p.usage && <div key={p.page}>{m.page(p.page)}<ReaderNotice engine={p.usage.engine}
+      reason={p.usage.fallbackReason ?? p.usage.routingReason} onSettings={onSettings}/></div>)}
+    {working && <ReaderNotice engine={readers?.onlineProblem?.() ? 'gemini' : readers?.text.engine}
+      reason={readers?.onlineReason?.()} onSettings={onSettings}/>}</>;
+  const alert = error && <div className="banner banner-error" role="alert">{error}
+    {onSettings && <button className="btn btn-outline" onClick={onSettings}>{problemVi.settings}</button>}</div>;
   if (showSolution) return <SolutionScreen session={s} busy={busy || working} onBack={() => setShowSolution(false)} onWork={(source) => {
     setShowSolution(false);
     if (source === 'manual') switchManual();

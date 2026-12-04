@@ -25,16 +25,28 @@ import type { HistoryItem, ReaderStatus, Tab } from './product-types.js';
 import manifest from '../../../tools/models/manifest.json';
 import { preferredHandwritingModel } from './handwriting-model.js';
 import { readDeveloperMode, writeDeveloperMode } from './developer-mode.js';
+import { OnlineAccess, memoryOnlineStore, nativeOnlineStore } from './online-access.js';
+import { withOnlineReaders } from './online-readers.js';
+import { useOnlineSnapshot } from './use-online.js';
 
 type Page = Tab | 'session' | 'benchmark' | 'demo';
 const handwrittenBytes = manifest.files.filter((file) => file.model === 'h2').reduce((bytes, file) => bytes + file.bytes, 0);
 
-export function App({ sessionStore, photoStore, readers: injectedReaders }: { sessionStore?: SessionStore; photoStore?: PhotoStore; readers?: Readers } = {}) {
+export function App({ sessionStore, photoStore, readers: injectedReaders, onlineAccess: injectedOnlineAccess }: {
+  sessionStore?: SessionStore; photoStore?: PhotoStore; readers?: Readers; onlineAccess?: OnlineAccess;
+} = {}) {
   const [storage] = useState(() => createIndexedDBStorage());
   const store = sessionStore ?? storage.sessions;
   const photos = photoStore ?? storage.photos;
   const preview = !Capacitor.isNativePlatform();
-  const [defaultReaders] = useState(() => preview ? previewReaders() : nativeProblemReaders());
+  const [onlineAccess] = useState(() => injectedOnlineAccess ?? new OnlineAccess(preview ? memoryOnlineStore() : nativeOnlineStore(mobile), navigator.onLine));
+  const online = useOnlineSnapshot(onlineAccess);
+  const [defaultReaders] = useState(() => withOnlineReaders(preview ? previewReaders() : nativeProblemReaders(), onlineAccess, undefined,
+    async () => {
+      if (preview) return false;
+      const { models } = await mobile.models();
+      return preferredHandwritingModel(models) === 'h2' && models.some((model) => model.model === 'h2' && model.ready);
+    }));
   const readers = injectedReaders ?? defaultReaders;
   const [page, setPage] = useState<Page>('home');
   const [returnPage, setReturnPage] = useState<Tab>('home');
@@ -67,6 +79,11 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
     return () => { live = false; };
   }, [store, page]);
   useEffect(() => () => { void storage.close(); }, [storage]);
+  useEffect(() => {
+    const update = () => onlineAccess.setConnected(navigator.onLine);
+    window.addEventListener('online', update); window.addEventListener('offline', update); update();
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, [onlineAccess]);
 
   const run = async (action: () => Promise<void>) => {
     if (locked.current) return;
@@ -94,7 +111,9 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
       return;
     }
     if (!refs.length) return;
-    const next = runSessionEvent({ ...newSession(), quickPhoto: true }, { type: 'problem_photos', photos: refs });
+    await onlineAccess.load();
+    let next = runSessionEvent({ ...newSession(), quickPhoto: true }, { type: 'problem_photos', photos: refs });
+    if (readers.onlineProblem?.()) next = runSessionEvent(next, { type: 'problem_read_request' });
     try { await store.put(next); }
     catch (error) { await Promise.all(refs.map((photo) => photos.remove(photo.id))); throw error; }
     openNew(next);
@@ -132,6 +151,7 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
       actions={actions} onPhotos={startPhotos} busy={busy} onNavigate={navigate} onOpenHistory={openHistory} onRemove={remove}/>}
     {page === 'history' && <HistoryScreen history={history} onNavigate={setPage} onOpenHistory={openHistory} onRemove={remove}/>}
     {page === 'settings' && <SettingsScreen onNavigate={navigate} onBenchmark={() => setPage('benchmark')} onDemo={() => setPage('demo')} busy={busy}
+      onlineAccess={onlineAccess} preview={preview}
       {...(resumeFromSettings && session ? { onResume: () => setPage('session') } : {})}
       problemReaderEnabled={problemReaderEnabled} onProblemReaderEnabled={setProblemReaderEnabled}
       developerMode={developerMode} onDeveloperMode={(enabled) => {
@@ -144,7 +164,8 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
       }}/>}
     {page === 'session' && session && <SessionScreen key={session.id} session={session} resumed={resumed} busy={busy} onEvent={dispatch} onBack={() => setPage(returnPage)}
       developerMode={developerMode}
-      photoStore={photos} readers={readers} readerReady={preview || !!injectedReaders || (session.stage.startsWith('problem_') ? problemReady : reader.ready)} preview={preview}
+      photoStore={photos} readers={readers} readerReady={preview || !!injectedReaders || (online.hasKey && online.enabled && online.consent)
+        || (session.stage.startsWith('problem_') ? problemReady : reader.ready)} preview={preview}
       onSettings={() => { if (developerMode && session.stage.startsWith('problem_')) setProblemReaderEnabled(true); setResumeFromSettings(true); setPage('settings'); }}/>}
     {developerMode && page === 'benchmark' && <div><Topbar title={m.benchmark} onBack={() => setPage('settings')}/><BenchmarkScreen/></div>}
     {developerMode && page === 'demo' && <DemoScreen onBack={() => setPage('settings')}/>}

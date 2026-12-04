@@ -4,8 +4,15 @@ import type { PreparedImage, TextReader } from '@mathtwin/reader';
 import { defaultWorkLineStripConfig, withLineStrips } from '@mathtwin/reader-llamacpp-shared';
 import type { LineStripAudit, LineStripConfig } from '@mathtwin/reader-llamacpp-shared';
 import { checkImage, readingTask } from './reading.js';
+import type { PageReaderUsage } from '../online-readers.js';
+
+function pageUsage(usage: import('@mathtwin/reader').ReadUsage): PageReaderUsage {
+  return { engine: usage.engine, ...(usage.fallbackReason ? { fallbackReason: usage.fallbackReason } : {}),
+    ...(usage.routingReason ? { routingReason: usage.routingReason } : {}), ...(usage.gemini ? { gemini: usage.gemini } : {}) };
+}
 
 export interface WorkPageRead {
+  usage?: PageReaderUsage;
   page: number; raw: WorkLine[]; lines: WorkLine[]; ms: number;
   needsRegion: boolean; region?: WorkBox; figures?: WorkBox[];
   inspected?: boolean;
@@ -54,7 +61,7 @@ export async function readWorkRegion(image: PreparedImage, reading: WorkPageRead
     && !cropLines.some((c) => c.text.trim() === l.text.trim()));
   const raw = [...cropLines, ...retained].map((l, index) => ({ ...l, index }));
   signal.throwIfAborted();
-  return processWorkPage(image, { ...reading, raw, missingLineCheckUnavailable: raw.some((l) => !l.box), ms: reading.ms + performance.now() - started,
+  return processWorkPage(image, { ...reading, usage: pageUsage(read.usage), raw, missingLineCheckUnavailable: raw.some((l) => !l.box), ms: reading.ms + performance.now() - started,
     ...(read.usage.lineStrips ? { lineStrips: read.usage.lineStrips } : {}) }, region);
 }
 
@@ -94,7 +101,7 @@ export async function readWorkPages(options: {
     }
     const raw = result.lines.map((l) => ({ ...l, ...('truncated' in l && l.truncated === true ? { missing: true, conf: 0 } : {}), page }));
     // Save OCR even if optional geometry or missing-line inspection fails afterwards.
-    const reading: WorkPageRead = { page, raw, lines: raw, ms: now() - started, needsRegion: true,
+    const reading: WorkPageRead = { page, raw, lines: raw, usage: pageUsage(result.usage), ms: now() - started, needsRegion: true,
       ...(result.usage.lineStrips ? { lineStrips: result.usage.lineStrips } : {}) };
     await options.checkpoint(reading);
     signal.throwIfAborted();
