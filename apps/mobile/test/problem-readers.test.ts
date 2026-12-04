@@ -1,10 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { createProblemReaders } from '../src/problem-readers.js';
 import { previewReaders } from '../src/preview-readers.js';
-import type { ImageResult } from '../src/contracts.js';
+import type { ImageResult, ModelState } from '../src/contracts.js';
 import type { Benchmark } from '../src/benchmark.js';
 
 const image = { width: 2000, height: 1000, pixels: new Uint8ClampedArray(0) };
+const state = (model: 'h' | 'h2', ready: boolean): ModelState => ({ model, ready, bytes: 100, downloadedBytes: ready ? 100 : 0 });
+it.each([
+  { models: [state('h', true), state('h2', true)], expected: ['h2'] },
+  { models: [state('h', true), state('h2', false)], expected: ['h'] },
+  { models: [state('h2', false)], expected: ['h2'] },
+  { models: [state('h', true), state('h2', true)], error: 'checksum', expected: ['h2', 'h'] },
+  { models: [state('h', true), state('h2', true)], error: 'model_missing', expected: ['h2', 'h'] },
+  { models: [state('h', true), state('h2', true)], error: 'memory_pressure', expected: ['h2'] },
+  { models: [state('h', true), state('h2', true)], error: 'aborted', expected: ['h2'] },
+  { models: [state('h2', true)], error: 'checksum', expected: ['h2'] },
+])('selects verified handwriting weights and limits fallback: $expected / $error', async ({ models, error, expected }) => {
+  const calls: string[] = [];
+  const run: Benchmark['run'] = async (_image, config) => {
+    calls.push(config.model);
+    return { id: 'work', config, engine: 'fixture', imageSource: 'gallery',
+      ...(error && config.model === 'h2' ? { errorCode: error } : {}),
+      linePasses: [{ lines: [], usage: { engine: config.model, passes: 1, latencyMs: 0 } }],
+      usage: { engine: config.model, passes: 1, latencyMs: 0 }, totalMs: 0, modelLoadMs: 0, modelVerifyMs: 0, reusedModel: false };
+  };
+  const readers = createProblemReaders({ run }, { models: async () => ({ models }), setBenchmarkState: async () => {} }, () => '', previewReaders().figure!);
+  if (error && expected.at(-1) === 'h2') await expect(readers.text.readLines([image])).rejects.toMatchObject({ code: error });
+  else await readers.text.readLines([image]);
+  expect(calls).toEqual(expected);
+  expect(readers.text.engine).toBe(expected.at(-1) === 'h2' ? 'offline:vietocr-hw-h2-onnx' : 'offline:vietocr-hw-onnx');
+});
 describe('4.2 production B adapter', () => {
   it('uses H whole pages for work without acquiring B lifecycle or rescaling boxes', async () => {
     const calls: Parameters<Benchmark['run']>[] = [], lifecycle: boolean[] = [];

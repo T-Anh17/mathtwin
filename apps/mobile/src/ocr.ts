@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 
 export interface OcrRequest {
   image: PreparedImage; models: Awaited<ReturnType<MobilePlugin['ocrModels']>>;
-  passes: 1 | 2; threads: number; model?: 'c' | 'h';
+  passes: 1 | 2; threads: number; model?: 'c' | 'h' | 'h2';
 }
 export interface OcrOutput {
   linePasses: { lines: TextLine[]; usage: ReadUsage }[];

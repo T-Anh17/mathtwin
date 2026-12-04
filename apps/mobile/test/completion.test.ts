@@ -147,13 +147,14 @@ describe('4.6 settings, storage and measured session', () => {
     expect(await storage.sessions.list()).toEqual([]); expect(data.photos.size).toBe(0); expect(revoke).toHaveBeenCalledWith(url);
     await expect(storage.photos.url(ref.id)).rejects.toThrow(); await storage.close(); revoke.mockRestore();
   });
-  it('settings exposes H by default and B only when problem reading is enabled', () => {
+  it('settings exposes h2 and local import by default, and B only when problem reading is enabled', () => {
     const props = { onNavigate: noop, onBenchmark: noop, usage: { sessions: 2, historyBytes: 500, photoBytes: 2000 } };
     const html = renderToStaticMarkup(createElement(SettingsScreen, props));
     for (const file of manifest.files.filter((f) => f.model === 'h')) expect(html).not.toContain(file.sha256);
     for (const file of manifest.files.filter((f) => f.model === 'a' || f.model === 'b')) expect(html).not.toContain(file.sha256);
     for (const file of manifest.files.filter((f) => f.model === 'c' && f.filename !== 'det.onnx')) expect(html).not.toContain(file.sha256);
-    expect(html).toContain(m.clear); expect(html).not.toContain(m.demo); expect(html).toContain(m.h); expect(html).not.toContain(m.importModel);
+    expect(html).toContain(m.clear); expect(html).not.toContain(m.demo); expect(html).toContain(m.h2); expect(html).toContain(m.importModel);
+    expect(html).toContain('import/h2/');
     const enabled = renderToStaticMarkup(createElement(SettingsScreen, { ...props, developerMode: true, problemReaderEnabled: true }));
     for (const file of manifest.files.filter((f) => f.model === 'h')) expect(enabled).toContain(file.sha256);
     expect(enabled).toContain(m.demo); expect(enabled).toContain(m.importModel);

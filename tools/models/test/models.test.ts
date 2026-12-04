@@ -27,17 +27,17 @@ const target = (root: string) => join(root, 'a', file.filename);
 
 it('pins approved A/B/C/H artifacts and llama.cpp source tag + commit, without a Windows binary', async () => {
   const files = await loadManifest();
-  expect(files).toHaveLength(12);
+  expect(files).toHaveLength(16);
   const h = files.filter((entry) => entry.model === 'h');
   expect(h.map((entry) => entry.filename).sort()).toEqual(['decoder_fp16.onnx', 'det.onnx', 'encoder_fp16.onnx', 'vocab.txt']);
   expect(h.find((entry) => entry.filename === 'det.onnx')?.sha256).toBe(files.find((entry) => entry.model === 'c' && entry.filename === 'det.onnx')?.sha256);
   expect(files.filter((f) => f.model === 'a').reduce((n, f) => n + f.bytes, 0)).toBe(1_817_539_488);
   expect(files.filter((f) => f.model === 'b').reduce((n, f) => n + f.bytes, 0)).toBe(1_926_804_800);
   expect(await loadLlamaCppSource()).toMatchObject({ revision: 'b12388', commit: '1c2adc75f619d05efc5d49ce08eaaa96272ebfa2', license: 'MIT' });
-  for (const f of files) { expect(f.url).toContain(f.revision); expect(f.licenseUrl).toContain(f.revision); }
+  for (const f of files) { expect(f.url).toContain(f.revision); if (f.model !== 'h2') expect(f.licenseUrl).toContain(f.revision); }
 });
 
-it.each(['a', 'b', 'c', 'h'])('without --confirm only lists %s; no network or files', async (model) => {
+it.each(['a', 'b', 'c', 'h', 'h2'])('without --confirm only lists %s; no network or files', async (model) => {
   const root = await directory();
   const fetcher = vi.fn<typeof fetch>();
   const logs: string[] = [];
@@ -83,6 +83,36 @@ it('resumes only a matching Content-Range and verifies the complete SHA-256', as
   });
   await downloadFile(file, root, fetcher);
   expect(await readFile(target(root), 'utf8')).toBe(payload);
+});
+
+it('pins h2 sizes/checksums independently, keeping the detector and vocabulary compatible with h', async () => {
+  const files = await loadManifest(), h2 = files.filter((entry) => entry.model === 'h2');
+  expect(h2).toHaveLength(4);
+  expect(h2.reduce((sum, entry) => sum + entry.bytes, 0)).toBe(86_497_313);
+  expect(h2.find((entry) => entry.filename === 'encoder_fp16.onnx')).toMatchObject({ bytes: 56709544, sha256: '1a8a27ad2e2e7f69d798286a1e9e2dafa8ad86a1da87cf0d91f020cbea6c85cf' });
+  expect(h2.find((entry) => entry.filename === 'decoder_fp16.onnx')).toMatchObject({ bytes: 19857474, sha256: '37436990ce4a0e850e9e11f13974a264665bf1ce663c190beb92e8f5bfd1cd81' });
+  for (const name of ['det.onnx', 'vocab.txt']) expect(h2.find((entry) => entry.filename === name)?.sha256)
+    .toBe(files.find((entry) => entry.model === 'h' && entry.filename === name)?.sha256);
+});
+
+it('unconfigured h2 Release URLs fail before any network call or file mutation', async () => {
+  const root = await directory(), fetcher = vi.fn<typeof fetch>();
+  await expect(fetchModels(['--model', 'h2', '--confirm'], { root, fetcher, log: () => {} })).rejects.toThrow('Configure');
+  expect(fetcher).not.toHaveBeenCalled(); expect(await readdir(root)).toEqual([]);
+});
+
+it('fetches all four h2 Release assets with a fake fetcher, then reuses verified files', async () => {
+  const root = await directory();
+  const files = ['det.onnx', 'encoder_fp16.onnx', 'decoder_fp16.onnx', 'vocab.txt'].map((filename): ModelFile => ({
+    ...file, model: 'h2', filename, repository: 'fixture/models', revision: 'h2-v1',
+    url: `https://github.com/fixture/models/releases/download/h2-v1/${filename}`,
+  }));
+  const fetcher = vi.fn<typeof fetch>(async () => new Response(payload));
+  const deps = { root, files, fetcher, log: () => {} };
+  await fetchModels(['--model', 'h2', '--confirm'], deps);
+  expect((await readdir(join(root, 'h2'))).sort()).toEqual(files.map((entry) => entry.filename).sort());
+  await fetchModels(['--model', 'h2', '--confirm'], deps);
+  expect(fetcher).toHaveBeenCalledTimes(4);
 });
 
 it('restarts a partial file when the server ignores Range', async () => {

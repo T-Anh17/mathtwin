@@ -3,7 +3,7 @@ import type { DatasetLocation } from './contracts.js';
 export const vi = {
   title: 'MathTwin', subtitle: 'Đọc ảnh trên điện thoại', models: 'Model', bench: 'Đo',
   a: 'A · PaddleOCR-VL-1.5', b: 'B · Qwen3-VL-2B', d: 'D · Hình đồ thị (thử nghiệm, không cần model)',
-  h: 'Đọc chữ viết tay',
+  h: 'h · Đọc chữ viết tay (dự phòng)', h2: 'h2 · Đọc chữ viết tay',
   cLicense: 'C dùng VietOCR gốc; h dùng trọng số học chữ viết tay tiếng Việt.',
   appPeak: 'RAM đỉnh tiến trình app', unknownCpu: 'Chưa xác định (hiện sau khi nạp model)', sha: 'SHA-256 dự kiến',
   wasmThreads: 'Luồng WASM thực tế',
@@ -54,7 +54,8 @@ export const vi = {
     repetition_loop: 'Model lặp nội dung; lượt đọc thất bại.',
     low_ram: 'RAM dưới ngưỡng; cần xác nhận cảnh báo trước khi chạy.', no_space: 'Máy không đủ dung lượng trống.',
     checksum: 'File sai số byte hoặc SHA-256; đã xóa file.', model_missing: 'Model chưa đủ file được kiểm tra.',
-    download_failed: 'Tải gián đoạn; bấm Tải để tiếp tục.', dataset_invalid: 'Bộ đo hoặc ids.json không hợp lệ.',
+    download_unconfigured: 'Chưa cấu hình địa chỉ tải h2. Em có thể nhập từ bộ nhớ máy.',
+    download_failed: 'Tải gián đoạn; bấm Tải để tiếp tục hoặc nhập từ bộ nhớ máy.', dataset_invalid: 'Bộ đo hoặc ids.json không hợp lệ.',
     image_invalid: 'Ảnh không hợp lệ, quá 10 MB hoặc quá 40 triệu điểm ảnh.', native_error: 'Tác vụ trên Android thất bại.',
     unsupported_mode: 'C chỉ đọc dòng chữ; chọn chế độ Dòng chữ.',
     invalid_config: 'Cấu hình VietOCR không hợp lệ hoặc thiếu chữ cái tiếng Việt.',

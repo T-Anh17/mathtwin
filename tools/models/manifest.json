@@ -180,6 +180,70 @@
         "paddleocr": "https://github.com/PaddlePaddle/PaddleOCR",
         "rapidocr": "https://github.com/RapidAI/RapidOCR/tree/v3.9.2"
       }
+    },
+    {
+      "model": "h2",
+      "repository": "<owner>/<repo>",
+      "revision": "<tag>",
+      "filename": "det.onnx",
+      "bytes": 9929594,
+      "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/duchoa1297/vietocr-onnx/blob/ocr-v1/LICENSE",
+      "url": "https://github.com/<owner>/<repo>/releases/download/<tag>/det.onnx",
+      "note": "MathTwin domain fine-tune, lot 8.3. Internal educational, non-commercial project. Base handwriting dataset: CC BY-NC-ND 4.0.",
+      "provenance": {
+        "baseRepository": "duchoa1297/vietocr-onnx",
+        "baseRevision": "ocr-v1"
+      }
+    },
+    {
+      "model": "h2",
+      "repository": "<owner>/<repo>",
+      "revision": "<tag>",
+      "filename": "encoder_fp16.onnx",
+      "bytes": 56709544,
+      "sha256": "1a8a27ad2e2e7f69d798286a1e9e2dafa8ad86a1da87cf0d91f020cbea6c85cf",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
+      "url": "https://github.com/<owner>/<repo>/releases/download/<tag>/encoder_fp16.onnx",
+      "note": "MathTwin domain fine-tune, lot 8.3. Internal educational, non-commercial project. Base handwriting dataset: CC BY-NC-ND 4.0.",
+      "provenance": {
+        "baseRepository": "vudang449/vietocr-vietnamese-handwriting",
+        "baseRevision": "f1973b930f907c378f6e3152ce9d8658724b228a"
+      }
+    },
+    {
+      "model": "h2",
+      "repository": "<owner>/<repo>",
+      "revision": "<tag>",
+      "filename": "decoder_fp16.onnx",
+      "bytes": 19857474,
+      "sha256": "37436990ce4a0e850e9e11f13974a264665bf1ce663c190beb92e8f5bfd1cd81",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
+      "url": "https://github.com/<owner>/<repo>/releases/download/<tag>/decoder_fp16.onnx",
+      "note": "MathTwin domain fine-tune, lot 8.3. Internal educational, non-commercial project. Base handwriting dataset: CC BY-NC-ND 4.0.",
+      "provenance": {
+        "baseRepository": "vudang449/vietocr-vietnamese-handwriting",
+        "baseRevision": "f1973b930f907c378f6e3152ce9d8658724b228a"
+      }
+    },
+    {
+      "model": "h2",
+      "repository": "<owner>/<repo>",
+      "revision": "<tag>",
+      "filename": "vocab.txt",
+      "bytes": 701,
+      "sha256": "17f72cc46a4c2ac47bde547964df342d5b110eb325b3018940df173f43438da1",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/vudang449/vietocr-vietnamese-handwriting/blob/f1973b930f907c378f6e3152ce9d8658724b228a/LICENSE",
+      "url": "https://github.com/<owner>/<repo>/releases/download/<tag>/vocab.txt",
+      "note": "MathTwin domain fine-tune, lot 8.3. Internal educational, non-commercial project. Base handwriting dataset: CC BY-NC-ND 4.0.",
+      "provenance": {
+        "baseRepository": "vudang449/vietocr-vietnamese-handwriting",
+        "baseRevision": "f1973b930f907c378f6e3152ce9d8658724b228a"
+      }
     }
   ],
   "llamaCppSource": {

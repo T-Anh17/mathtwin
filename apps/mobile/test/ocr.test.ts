@@ -89,6 +89,12 @@ it.each(['abort', 'invalid-output'] as const)('H %s during decoding releases eve
   for (const session of fake.sessions) expect(session.release).toHaveBeenCalledOnce();
   for (const tensor of fake.tensors) expect(tensor.dispose).toHaveBeenCalledOnce();
 });
+it('h2 uses the same handwriting decoder/vocabulary and frees sessions', async () => {
+  const fake = fakeOrt({ handwritten: true });
+  const result = await readOcr({ ...hRequest, model: 'h2' }, fake.runtime, assets, false);
+  expect(result.linePasses[0]?.lines[0]?.text).toBe('A A');
+  for (const session of fake.sessions) expect(session.release).toHaveBeenCalledOnce();
+});
 it('records ORT thread fallback rather than requested threads', async () => {
   const fake = fakeOrt({ fallback: true });
   expect((await readOcr(request, fake.runtime, assets, true)).wasm.numThreads).toBe(1);

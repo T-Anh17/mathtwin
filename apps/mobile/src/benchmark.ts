@@ -11,7 +11,7 @@ import type { OcrRunner } from './ocr.js';
 import { benchmarkWork, normalizedWorkLines } from './work-benchmark.js';
 import { validateSpec } from '@mathtwin/core';
 
-export const engineFor = (model: BenchModel): string => model === 'h' ? 'offline:vietocr-hw-onnx' : model === 'a' ? 'offline:paddleocr-vl-1.5' : model === 'c' ? 'offline:vietocr-onnx' : model === 'd' ? 'offline:figure-cv' : 'offline:qwen3-vl-2b';
+export const engineFor = (model: BenchModel): string => model === 'h2' ? 'offline:vietocr-hw-h2-onnx' : model === 'h' ? 'offline:vietocr-hw-onnx' : model === 'a' ? 'offline:paddleocr-vl-1.5' : model === 'c' ? 'offline:vietocr-onnx' : model === 'd' ? 'offline:figure-cv' : 'offline:qwen3-vl-2b';
 /** Parse failures happen after a complete HTTP response; the server is healthy and stays warm. */
 const parseFailures = ['repetition_loop', 'logprob_alignment', 'invalid_json', 'truncated', 'missing_probs'];
 let requestSequence = 0;
@@ -24,7 +24,7 @@ function serverFailure(state: ServerState): string | undefined {
 }
 function validateConfig(c: BenchmarkConfig): void {
   try { validateDry(c.dry ?? defaultDry); } catch { throw { code: 'native_error' }; }
-  if (!['a', 'b', 'c', 'd', 'h'].includes(c.model) || ![1, 2].includes(c.passes) || !['graph', 'lines'].includes(c.mode)
+  if (!['a', 'b', 'c', 'd', 'h', 'h2'].includes(c.model) || ![1, 2].includes(c.passes) || !['graph', 'lines'].includes(c.mode)
     || ![512, 768, 1024].includes(c.maxImageSide ?? defaultMaxImageSide)
     || !Number.isSafeInteger(c.maxTokens ?? defaultMaxTokens) || (c.maxTokens ?? defaultMaxTokens) < 1 || (c.maxTokens ?? defaultMaxTokens) > 8192
     || !Number.isSafeInteger(c.readTimeout ?? defaultReadTimeout) || (c.readTimeout ?? defaultReadTimeout) < 1000 || (c.readTimeout ?? defaultReadTimeout) > 3_600_000
@@ -42,7 +42,7 @@ export class Benchmark {
     if (this.active) throw { code: 'busy' };
     if (config.mode === 'work') {
       const spec = config.workSpecs?.[image.id];
-      if (!['b', 'c', 'h'].includes(config.model) || !spec || !validateSpec(spec).ok) {
+      if (!['b', 'c', 'h', 'h2'].includes(config.model) || !spec || !validateSpec(spec).ok) {
         const engine = engineFor(config.model);
         return { id: image.id, imageSource: image.imageSource, config, engine, errorCode: 'invalid_work_spec',
           usage: { engine, passes: 0, latencyMs: 0 }, totalMs: 0, modelLoadMs: 0, modelVerifyMs: 0, reusedModel: false };
@@ -56,7 +56,7 @@ export class Benchmark {
           check(signal);
           const decoded = await this.decode(image.dataUrl, config.maxImageSide ?? defaultMaxImageSide);
           check(signal);
-          for (const pass of result.linePasses) pass.lines = normalizedWorkLines(pass.lines, decoded.original, config.model as 'b' | 'c' | 'h');
+          for (const pass of result.linePasses) pass.lines = normalizedWorkLines(pass.lines, decoded.original, config.model as 'b' | 'c' | 'h' | 'h2');
           Object.assign(result, benchmarkWork(spec, result.linePasses[0].lines, decoded.original));
           // Keep the device import contract; includes page/index and cancellation evidence.
           result.linePasses[0].lines = result.lines!;
@@ -67,7 +67,7 @@ export class Benchmark {
       return result;
     }
     if (config.model === 'd') return this.runFigure(image, config, signal);
-    if (config.model === 'c' || config.model === 'h') return this.runOcr(image, config, signal);
+    if (config.model === 'c' || config.model === 'h' || config.model === 'h2') return this.runOcr(image, config, signal);
     config = { ...config, maxImageSide: config.maxImageSide ?? defaultMaxImageSide,
       readTimeout: config.readTimeout ?? defaultReadTimeout, maxTokens: config.maxTokens ?? defaultMaxTokens, dry: { ...(config.dry ?? defaultDry) } };
     this.active = true;
@@ -239,12 +239,13 @@ export class Benchmark {
       if (device.totalRamBytes < config.minRamGb * 1e9 && !config.allowLowRam) throw { code: 'low_ram' };
       // Free any warm llama.cpp server before allocating WASM/model memory.
       await guard(this.plugin.stop());
-      preparing = config.model === 'h' ? this.plugin.ocrModels({ model: 'h' }) : this.plugin.ocrModels();
+      preparing = config.model === 'h' || config.model === 'h2' ? this.plugin.ocrModels({ model: config.model }) : this.plugin.ocrModels();
       const models = await guard(preparing); preparing = undefined; result.modelVerifyMs = models.verifyMs;
       const decoded = await guard(this.decode(image.dataUrl, config.maxImageSide ?? defaultMaxImageSide));
       await guard(memory());
       poll = setInterval(() => { void memory().catch(() => fail('native_error')); }, 250);
-      const output = await guard(this.ocr({ model: config.model === 'h' ? 'h' : 'c', image: decoded.original, models, passes: config.passes, threads: config.threads }, controller.signal));
+      const output = await guard(this.ocr({ model: config.model === 'h2' ? 'h2' : config.model === 'h' ? 'h' : 'c', image: decoded.original, models, passes: config.passes, threads: config.threads }, controller.signal));
+      if (config.model === 'h2') for (const pass of output.linePasses) pass.usage = { ...pass.usage, engine };
       result.linePasses = output.linePasses; result.modelLoadMs = output.loadMs; result.wasm = output.wasm;
       result.usage = addUsage(output.linePasses.map((pass) => pass.usage), engine);
       for (const key of ['lineCount', 'detectionMs', 'recognitionMs'] as const) result.usage[key] = output.linePasses.reduce((sum, pass) => sum + (pass.usage[key] ?? 0), 0);
@@ -307,7 +308,7 @@ export function exportReport(report: BenchmarkReport): string {
   results: report.results.map((r) => ({ id: r.id, engine: r.engine, config: { model: r.config.model, passes: r.config.passes,
     mode: r.config.mode, threads: r.config.threads, minRamGb: r.config.minRamGb, allowLowRam: r.config.allowLowRam,
     maxImageSide: r.config.maxImageSide ?? defaultMaxImageSide, readTimeout: r.config.readTimeout ?? defaultReadTimeout, maxTokens: r.config.maxTokens ?? defaultMaxTokens, dry: r.config.dry ?? defaultDry,
-    backgroundIdleMinutes: r.config.backgroundIdleMinutes, backend: ['c', 'h'].includes(r.config.model) ? 'WASM' : 'CPU', cpuVariant: r.memory?.cpuVariant, cpuVariantSource: r.memory?.cpuVariantSource },
+    backgroundIdleMinutes: r.config.backgroundIdleMinutes, backend: ['c', 'h', 'h2'].includes(r.config.model) ? 'WASM' : 'CPU', cpuVariant: r.memory?.cpuVariant, cpuVariantSource: r.memory?.cpuVariantSource },
     imageSource: r.imageSource, captureMethod: r.captureMethod,
     outcome: r.outcome, lines: r.lines, parsed: r.parsed, grade: r.grade, linePasses: r.linePasses?.map((pass) => ({ ...pass, lines: pass.lines.map((line) => ({ ...line,
       ...(line.charConf ? { charConf: [...line.charConf] } : {}) })) })), usage: r.usage, totalMs: r.totalMs, modelLoadMs: r.modelLoadMs,

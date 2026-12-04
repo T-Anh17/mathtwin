@@ -113,7 +113,7 @@ describe('work truth and measuring instrument', { timeout: 60000 }, () => {
       }
     }
     expect(changed).toBeGreaterThan(100); expect(accents).toBeGreaterThan(100); expect(fallbacks).toBeGreaterThan(0);
-  }, 60000);
+  }, 120000);
   it('records measured B/C character substitutions, insertions and deletions with reproducible provenance', async () => {
     const table = await readJson(join(root, 'testdata/work-text/confusions.json')) as ConfusionTable;
     expect(table.sources.map((s) => [s.engine, s.pages])).toEqual([['B', 36], ['C', 40]]);

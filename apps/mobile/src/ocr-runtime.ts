@@ -24,7 +24,7 @@ export async function readOcr(request: OcrRequest, runtime: WebOrt, assets: { wa
       : new runtime.Tensor('int64', data as BigInt64Array, dims),
   };
   const began = performance.now();
-  const reader = request.model === 'h'
+  const reader = (request.model === 'h' || request.model === 'h2')
     ? await HandwrittenLineReader.create(ort, request.models, parseHandwrittenVocabulary(request.models.vocabulary ?? ''), signal, { ratio: 1.8, gap: 2.5, threshold: .3 })
     : await (async () => {
       const config = parseVietOcrConfig(request.models.config);

@@ -27,6 +27,9 @@ it.each([false, true])('gates experimental settings, problem reading, graph sugg
   }));
   expect(settings).toContain(settingsVi.developerMode);
   expect(settings).toContain(settingsVi.h);
+  expect(settings).toContain(settingsVi.importModel);
+  expect(settings).toContain('import/h2/');
+  expect(settings).toContain('encoder_fp16.onnx');
   for (const label of [settingsVi.b, settingsVi.d, settingsVi.demo, productVi.benchmark, settingsVi.enableProblemReader])
     expect(settings.includes(label)).toBe(developerMode);
 

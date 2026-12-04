@@ -13,7 +13,7 @@ export async function fetchModels(args: string[], deps: {
   signal?: AbortSignal;
 } = {}): Promise<void> {
   const { values } = parseArgs({ args, options: { model: { type: 'string' }, confirm: { type: 'boolean', default: false } } });
-  if (values.model !== 'a' && values.model !== 'b' && values.model !== 'c' && values.model !== 'h' && values.model !== 'llama') throw new Error('Use --model a|b|c|h|llama [--confirm].');
+  if (values.model !== 'a' && values.model !== 'b' && values.model !== 'c' && values.model !== 'h' && values.model !== 'h2' && values.model !== 'llama') throw new Error('Use --model a|b|c|h|h2|llama [--confirm].');
   const log = deps.log ?? console.log;
   if (values.model === 'llama') {
     const source = await loadLlamaCppSource();

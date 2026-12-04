@@ -155,14 +155,14 @@ class MathTwinPlugin : Plugin() {
         server.stop(); appPressure = null
         val began = android.os.SystemClock.elapsedRealtime()
         val model = call.getString("model") ?: "c"
-        if (model !in listOf("c", "h")) throw MobileFailure("model_missing")
+        if (model !in listOf("c", "h", "h2")) throw MobileFailure("model_missing")
         val files = store.verifiedFiles(model).associateBy { it.name }
         if (cancellation.get() != token) throw MobileFailure("aborted")
         JSONObject().put("detector", files.getValue("det.onnx").absolutePath)
-            .put("encoder", files.getValue(if (model == "h") "encoder_fp16.onnx" else "vietocr_encoder.onnx").absolutePath)
-            .put("decoder", files.getValue(if (model == "h") "decoder_fp16.onnx" else "vietocr_decoder.onnx").absolutePath)
-            .put("config", if (model == "h") JSONObject.NULL else JSONObject(files.getValue("vietocr.json").readText()))
-            .put("vocabulary", if (model == "h") files.getValue("vocab.txt").readText() else JSONObject.NULL)
+            .put("encoder", files.getValue(if (model in listOf("h", "h2")) "encoder_fp16.onnx" else "vietocr_encoder.onnx").absolutePath)
+            .put("decoder", files.getValue(if (model in listOf("h", "h2")) "decoder_fp16.onnx" else "vietocr_decoder.onnx").absolutePath)
+            .put("config", if (model in listOf("h", "h2")) JSONObject.NULL else JSONObject(files.getValue("vietocr.json").readText()))
+            .put("vocabulary", if (model in listOf("h", "h2")) files.getValue("vocab.txt").readText() else JSONObject.NULL)
             .put("verifyMs", android.os.SystemClock.elapsedRealtime() - began)
     }
     /** Android app process RSS/high-water mark; separate from llama-server and WebView renderer processes. */

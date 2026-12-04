@@ -1,0 +1,39 @@
+{
+  "model": "h2",
+  "engine": "offline:vietocr-hw-onnx",
+  "backend": "WASM",
+  "numThreads": 1,
+  "crossOriginIsolated": false,
+  "rows": [
+    {
+      "id": "01-elements-multigraph-dancing-perspective",
+      "exact": true,
+      "nodeMs": 3539.6842000000006,
+      "wasmMs": 19407.7426,
+      "nodeCer": 0.05357142857142857,
+      "wasmCer": 0.05357142857142857,
+      "deltaPoints": 0,
+      "passed": true
+    },
+    {
+      "id": "01-elements-multigraph-dancing-straight",
+      "exact": true,
+      "nodeMs": 4843.420399999999,
+      "wasmMs": 30286.0807,
+      "nodeCer": 0.047872340425531915,
+      "wasmCer": 0.047872340425531915,
+      "deltaPoints": 0,
+      "passed": true
+    },
+    {
+      "id": "01-elements-multigraph-patrick-perspective",
+      "exact": true,
+      "nodeMs": 5803.379200000003,
+      "wasmMs": 27901.931500000006,
+      "nodeCer": 0.022727272727272728,
+      "wasmCer": 0.022727272727272728,
+      "deltaPoints": 0,
+      "passed": true
+    }
+  ]
+}

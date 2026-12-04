@@ -17,7 +17,8 @@ internal data class ModelArtifact(val model: String, val filename: String, val b
     val repository: String, val revision: String, val url: String)
 
 internal class ModelStore internal constructor(private val context: Context?, private val root: File,
-    private val artifacts: List<ModelArtifact>) {
+    private val artifacts: List<ModelArtifact>,
+    private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }) {
     constructor(context: Context) : this(context, File(context.filesDir, "models"),
         JSONObject(context.assets.open("model-manifest.json").bufferedReader().use { it.readText() }).getJSONArray("files").let { files ->
             (0 until files.length()).map { files.getJSONObject(it) }.map { e ->
@@ -31,7 +32,7 @@ internal class ModelStore internal constructor(private val context: Context?, pr
     fun beginOperation() { cancelled.set(false) }
 
     fun entries(model: String): List<ModelArtifact> {
-        if (model !in listOf("a", "b", "c", "h")) throw MobileFailure("model_missing")
+        if (model !in listOf("a", "b", "c", "h", "h2")) throw MobileFailure("model_missing")
         return artifacts.filter { it.model == model }
             .also { if (it.isEmpty()) throw MobileFailure("model_missing") }
     }
@@ -44,7 +45,7 @@ internal class ModelStore internal constructor(private val context: Context?, pr
     }
     fun isReady(model: String): Boolean = entries(model).all { isVerified(it) }
     fun states(): JSONArray = JSONArray().apply {
-        for (model in listOf("a", "b", "c", "h")) {
+        for (model in artifacts.map { it.model }.distinct()) {
             val items = entries(model)
             put(JSONObject().put("model", model).put("bytes", items.sumOf { it.bytes })
                 .put("downloadedBytes", items.sumOf { e ->
@@ -87,6 +88,7 @@ internal class ModelStore internal constructor(private val context: Context?, pr
     }
     fun download(model: String) {
         val items = entries(model)
+        if (items.any { it.url.contains("<") || it.url.contains(">") }) throw MobileFailure("download_unconfigured")
         val remaining = items.sumOf { e -> if (isVerified(e)) 0L else
             (e.bytes - File(file(e).path + ".part").length()).coerceAtLeast(0) }
         if (root.usableSpace < remaining + 64L * 1024 * 1024) throw MobileFailure("no_space")
@@ -109,7 +111,7 @@ internal class ModelStore internal constructor(private val context: Context?, pr
     }
     private fun receive(e: ModelArtifact, part: File) {
         val url = e.url
-        val expected = if (e.repository == "duchoa1297/vietocr-onnx")
+        val expected = if (e.model == "h2" || e.repository == "duchoa1297/vietocr-onnx")
             "https://github.com/${e.repository}/releases/download/${e.revision}/${e.filename}"
         else "https://huggingface.co/${e.repository}/resolve/${e.revision}/${e.filename}"
         if (url != expected) throw MobileFailure("download_failed")
@@ -119,7 +121,7 @@ internal class ModelStore internal constructor(private val context: Context?, pr
         // HF redirects to signed CDN URLs; never permit an HTTPS -> HTTP downgrade.
         for (redirect in 0..8) {
             if (current.protocol != "https" || cancelled.get()) throw MobileFailure(if (cancelled.get()) "aborted" else "download_failed")
-            conn = (current.openConnection() as HttpURLConnection).apply {
+            conn = openConnection(current).apply {
                 instanceFollowRedirects = false; connectTimeout = 15000; readTimeout = 15000
                 setRequestProperty("Accept-Encoding", "identity")
                 if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
@@ -132,6 +134,7 @@ internal class ModelStore internal constructor(private val context: Context?, pr
             }
             break
         }
+        if (cancelled.get()) throw MobileFailure("aborted")
         val active = conn ?: throw MobileFailure("download_failed")
         val code = active.responseCode
         if (code == 200) offset = 0

@@ -23,10 +23,11 @@ import { previewReaders } from './preview-readers.js';
 import { problemVi } from './problem.vi.js';
 import type { HistoryItem, ReaderStatus, Tab } from './product-types.js';
 import manifest from '../../../tools/models/manifest.json';
+import { preferredHandwritingModel } from './handwriting-model.js';
 import { readDeveloperMode, writeDeveloperMode } from './developer-mode.js';
 
 type Page = Tab | 'session' | 'benchmark' | 'demo';
-const handwrittenBytes = manifest.files.filter((file) => file.model === 'h').reduce((bytes, file) => bytes + file.bytes, 0);
+const handwrittenBytes = manifest.files.filter((file) => file.model === 'h2').reduce((bytes, file) => bytes + file.bytes, 0);
 
 export function App({ sessionStore, photoStore, readers: injectedReaders }: { sessionStore?: SessionStore; photoStore?: PhotoStore; readers?: Readers } = {}) {
   const [storage] = useState(() => createIndexedDBStorage());
@@ -57,7 +58,7 @@ export function App({ sessionStore, photoStore, readers: injectedReaders }: { se
     if (page === 'settings') store.usage().then((value) => { if (live) setUsage(value); }).catch(() => { if (live) setError(true); });
     store.list().then((items) => { if (live) setHistory(items.map(historyItem)); }).catch(() => { if (live) setError(true); });
     if (Capacitor.isNativePlatform()) mobile.models().then(({ models }) => {
-      const h = models.find((model) => model.model === 'h');
+      const h = models.find((model) => model.model === preferredHandwritingModel(models));
       if (live) {
         setReader({ ready: h?.ready ?? false, size: sessionVi.readerBytes(h?.bytes ?? handwrittenBytes) });
         setProblemReady(models.find((model) => model.model === 'b')?.ready ?? false);

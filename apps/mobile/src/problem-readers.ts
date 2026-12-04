@@ -8,6 +8,7 @@ import { mobile, transport } from './native.js';
 import { workerRunner } from './figure-suggest.js';
 import { defaultWorkLineStripConfig } from '@mathtwin/reader-llamacpp-shared';
 import { runLocalOcr } from './ocr.js';
+import { preferredHandwritingModel } from './handwriting-model.js';
 
 function encode(image: PreparedImage): string {
   const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
@@ -22,7 +23,7 @@ export function nativeProblemReaders(): Readers {
   return createProblemReaders(benchmark, mobile, encode, workerRunner);
 }
 
-export function createProblemReaders(benchmark: Pick<Benchmark, 'run'>, lifecycle: Pick<MobilePlugin, 'setBenchmarkState'>,
+export function createProblemReaders(benchmark: Pick<Benchmark, 'run'>, lifecycle: Pick<MobilePlugin, 'setBenchmarkState'> & Partial<Pick<MobilePlugin, 'models'>>,
   encodeImage: (image: PreparedImage) => string, figure: FigureDraftRunner): Readers {
   let leases = 0;
   const activity = async (running: boolean) => {
@@ -45,11 +46,23 @@ export function createProblemReaders(benchmark: Pick<Benchmark, 'run'>, lifecycl
       return result;
     } finally { await activity(false); }
   };
-  const text: TextReader = { engine: engineFor('h'), wholePage: true, readLines: async (images, signal = new AbortController().signal) => {
+  let selected: 'h' | 'h2' = 'h';
+  const text: TextReader = { get engine() { return engineFor(selected); }, wholePage: true, readLines: async (images, signal = new AbortController().signal) => {
     if (images.length !== 1) throw { code: 'image_invalid' };
     signal.throwIfAborted();
-    const result = await benchmark.run({ id: 'work', dataUrl: encodeImage(images[0]!), imageSource: 'gallery' },
-      { model: 'h', passes: 1, mode: 'lines', threads: 4, minRamGb: 1, allowLowRam: false, backgroundIdleMinutes: 5 }, signal);
+    const models = lifecycle.models ? (await lifecycle.models()).models : undefined;
+    selected = models ? preferredHandwritingModel(models) : 'h';
+    signal.throwIfAborted();
+    const image = { id: 'work', dataUrl: encodeImage(images[0]!), imageSource: 'gallery' as const };
+    const read = () => benchmark.run(image,
+      { model: selected, passes: 1, mode: 'lines', threads: 4, minRamGb: 1, allowLowRam: false, backgroundIdleMinutes: 5 }, signal);
+    let result = await read();
+    // A stale ready marker can be invalidated by full native verification. Only missing/corrupt
+    // weights permit fallback; cancellation, OOM and inference failures retain their own cause.
+    if (selected === 'h2' && ['checksum', 'model_missing'].includes(result.errorCode ?? '')
+      && models?.some((model) => model.model === 'h' && model.ready)) {
+      signal.throwIfAborted(); selected = 'h'; result = await read();
+    }
     if (result.errorCode) throw { code: result.errorCode };
     if (!result.linePasses?.[0]) throw { code: 'read_failed' };
     return result.linePasses[0];

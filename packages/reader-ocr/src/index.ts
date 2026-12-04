@@ -46,16 +46,17 @@ export async function createNodeOcrReader(options: { modelRoot?: string; signal?
 }
 
 /** Local-only adapter for the fine-tuned handwriting model. Vocabulary entries are lines, including a single space. */
-export async function createNodeHandwrittenReader(options: { modelRoot?: string; detectorRoot?: string; signal?: AbortSignal; ort?: OrtLike } = {}): Promise<HandwrittenLineReader> {
-  const root = options.modelRoot ?? fileURLToPath(new URL('../../../.models/c-hw/', import.meta.url));
+export async function createNodeHandwrittenReader(options: { model?: 'h' | 'h2'; modelRoot?: string; detectorRoot?: string; signal?: AbortSignal; ort?: OrtLike } = {}): Promise<HandwrittenLineReader> {
+  const model = options.model ?? 'h';
+  const root = options.modelRoot ?? fileURLToPath(new URL(model === 'h2' ? '../../../.models/h2/' : '../../../.models/c-hw/', import.meta.url));
   const manifest: unknown = JSON.parse(await readFile(new URL('../../../tools/models/manifest.json', import.meta.url), 'utf8'));
   if (typeof manifest !== 'object' || manifest === null || !('files' in manifest) || !Array.isArray(manifest.files)) throw new Error('Invalid model manifest.');
   const detectorRoot = options.detectorRoot ?? root;
   const expected: { model: string; filename: string; directory: string }[] = [
-    { model: 'h', filename: 'det.onnx', directory: detectorRoot },
-    { model: 'h', filename: 'encoder_fp16.onnx', directory: root },
-    { model: 'h', filename: 'decoder_fp16.onnx', directory: root },
-    { model: 'h', filename: 'vocab.txt', directory: root },
+    { model, filename: 'det.onnx', directory: detectorRoot },
+    { model, filename: 'encoder_fp16.onnx', directory: root },
+    { model, filename: 'decoder_fp16.onnx', directory: root },
+    { model, filename: 'vocab.txt', directory: root },
   ];
   for (const { model, filename, directory } of expected) {
     options.signal?.throwIfAborted();

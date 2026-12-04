@@ -16,7 +16,7 @@ export function readWorkSpecs(json: string): Record<string, ProblemSpec> {
 }
 
 /** B emits original-image pixels; C already emits normalized 0–1000 boxes. */
-export function normalizedWorkLines(text: TextLine[], image: PreparedImage, model: 'b' | 'c' | 'h'): TextLine[] {
+export function normalizedWorkLines(text: TextLine[], image: PreparedImage, model: 'b' | 'c' | 'h' | 'h2'): TextLine[] {
   return text.map((line) => ({ ...line, ...(model === 'b' && line.box ? {
     box: line.box.map((value, axis) => value / (axis % 2 === 0 ? image.width : image.height) * 1000) as [number, number, number, number],
   } : {}) }));

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-export type Model = 'a' | 'b' | 'c' | 'h';
+export type Model = 'a' | 'b' | 'c' | 'h' | 'h2';
 export interface LlamaCppSource { repository: string; revision: string; commit: string; url: string; license: string; licenseUrl: string }
 async function manifestData(): Promise<Record<string, unknown>> {
   const data: unknown = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
@@ -36,7 +36,7 @@ export async function loadManifest(): Promise<ModelFile[]> {
   for (const entry of data.files as unknown[]) {
     if (typeof entry !== 'object' || entry === null) throw new Error('Invalid model file.');
     const e = entry as Record<string, unknown>;
-    if ((e.model !== 'a' && e.model !== 'b' && e.model !== 'c' && e.model !== 'h')
+    if ((e.model !== 'a' && e.model !== 'b' && e.model !== 'c' && e.model !== 'h' && e.model !== 'h2')
       || typeof e.filename !== 'string' || !/^[\w.-]+$/.test(e.filename) || e.filename === '.' || e.filename === '..'
       || typeof e.bytes !== 'number' || !Number.isSafeInteger(e.bytes) || e.bytes <= 0
       || typeof e.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(e.sha256)
