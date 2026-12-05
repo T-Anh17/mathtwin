@@ -101,7 +101,7 @@ it('keeps every selected chip legible in interaction states with a thicker borde
 
 it('types a photographed triangle, taps shortest path / A / C / Solve and gets length 5', () => {
   let session = sessionReducer(createSession('entry', ''), { type: 'problem_photos', photos: [photo] });
-  const flow = screen(() => ProblemFlowScreen({ session, busy: false, readers: previewReaders(), onBack: () => {}, onEvent: (event) => {
+  const flow = screen(() => ProblemFlowScreen({ session, editing: true, busy: false, readers: previewReaders(), onBack: () => {}, onEvent: (event) => {
     session = sessionReducer(session, event);
   } }));
   const entry = propsOf(ProblemConfirmScreen(propsOf(flow, ProblemConfirmScreen)), ProblemEntryScreen);

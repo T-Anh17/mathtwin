@@ -85,7 +85,7 @@ it('uses a labelled local sample only in the web preview when camera access fail
   const tree = render(); expect(renderToStaticMarkup(tree)).toContain(m.photo); click(tree, m.capture);
   const [loaders, method] = vi.mocked(props.onPhotos).mock.calls[0]!;
   expect(await loaders[0]!()).toBe(image); expect(method).toBe('preview'); expect(mocks.system).not.toHaveBeenCalled();
-  expect(vi.mocked(fetch).mock.calls[0]![0]).toMatch(/bai-lam\.png/);
+  expect(vi.mocked(fetch).mock.calls[0]![0]).toMatch(/de-bai\.png/);
 });
 
 it('stops every live track from the CameraScreen effect cleanup', async () => {

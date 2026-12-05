@@ -8,6 +8,9 @@ import { sessionVi } from './flow/messages.vi.js';
 import { entryVi } from './entry.vi.js';
 import { Actions, Topbar } from './product-ui.js';
 import './solution.css';
+import { autoSolveVi } from './auto-solve.vi.js';
+import { confirmationQuestionText, confirmationCandidateText, suggestionParameters } from './problem.vi.js';
+import { graphLabels } from './graph-labels.vi.js';
 
 export function SolutionGraph({ graph, layout, highlight = {} }: { graph: Graph; layout?: GraphLayout; highlight?: Highlight }) {
   const drawing = graphDrawing(graph, layout);
@@ -52,13 +55,19 @@ export function SolutionScreen({ session: s, busy, onBack, onWork, onEditProblem
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [choosing, setChoosing] = useState(false);
-  if (!s.specConfirmed || !s.spec || !s.solution) return null;
+  if ((!s.specConfirmed && !s.assumed?.length) || !s.spec || !s.solution) return null;
   const data = solutionView(s.spec, s.solution);
   const step = selected === null ? [...data.steps].reverse().find((v) => v.highlight) ?? data.steps.at(-1) : data.steps.find((v) => v.index === selected);
   const layout = s.spec.task.type === 'degree_sequence' ? undefined : sessionGraphLayout(s);
   return <div className="screen solution-screen" data-stage="solution"><Topbar title={sessionVi.stages.solution} onBack={onBack}/>
     <div className="content">
       <h2 className="section-title">{m.title} · {sessionVi.tasks[s.spec.task.type]}</h2>
+      {s.autoSolve && <p>{autoSolveVi.understood}: {sessionVi.tasks[s.spec.task.type]}{graphLabels(s.spec.graph).text(suggestionParameters(s.spec.task))} · {autoSolveVi.found(s.spec.graph.vertices.length, s.spec.graph.edges.length)}</p>}
+      {!!s.assumed?.length && <section className="card"><h3>{autoSolveVi.unsure}</h3>{s.assumed.map((a, i) => {
+        const evidence = s.problemRead?.spec ?? s.spec!;
+        return <p key={i}>{confirmationQuestionText(evidence, a.item)} <strong>{confirmationCandidateText(evidence, a.item, a.used)}</strong>
+          {a.alternatives.map((value, j) => <span key={j}> · {confirmationCandidateText(evidence, a.item, value)}</span>)}</p>;
+      })}<p>{autoSolveVi.confirmBeforeGrade}</p></section>}
       {onEditProblem && <button className="btn btn-ghost" disabled={busy} onClick={onEditProblem}>{entryVi.editProblem}</button>}
       <section className="card"><h3 className="section-title">{m.answer}</h3><p className="math solution-answer">{data.answer}</p></section>
       <div className="card"><SolutionGraph graph={solutionGraph(s.spec, s.solution)} {...(layout ? { layout } : {})} highlight={step?.highlight ?? {}}/>
@@ -67,6 +76,6 @@ export function SolutionScreen({ session: s, busy, onBack, onWork, onEditProblem
       {data.notes.length > 0 && <section className="card"><h3 className="section-title">{m.notes}</h3><ul>{data.notes.map((note, i) => <li key={i}>{note}</li>)}</ul></section>}
     </div>
     <Actions>{choosing ? <WorkEntryChoices busy={busy} onWork={onWork} onBack={() => setChoosing(false)}/>
-      : <button className="btn btn-primary btn-block" disabled={busy} onClick={() => setChoosing(true)}>{m.grade}</button>}</Actions>
+      : <button className="btn btn-primary btn-block" disabled={busy || !!s.assumed?.length} onClick={() => setChoosing(true)}>{m.grade}</button>}</Actions>
   </div>;
 }

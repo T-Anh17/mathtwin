@@ -3,6 +3,7 @@ import type { ReadOutcome } from '@mathtwin/reader';
 import type { WorkAnswer, WorkGrade, WorkLine } from '@mathtwin/work';
 import type { ProblemPageRead } from './reading.js';
 import type { WorkPageRead } from './work-reading.js';
+import type { Assumption, AutoSolveDecision, AutoSolveFailure } from './auto-solve.js';
 
 export type Stage = 'problem_capture' | 'problem_reading' | 'problem_confirm' | 'solution'
   | 'work_capture' | 'work_reading' | 'work_review' | 'result';
@@ -18,6 +19,8 @@ export interface Session {
   capture?: { width: number; height: number; method: CaptureMethod };
   spec?: ProblemSpec; specConfirmed: boolean; specSource: 'photo' | 'manual';
   solution?: Solution;
+  assumed?: Assumption[];
+  autoSolve?: AutoSolveDecision;
   workPhotos: PhotoRef[]; workLines: WorkLine[]; workAnswers: WorkAnswer[]; workSource?: 'photo' | 'manual';
   workGrade?: WorkGrade; reviewAcknowledged: boolean;
   timings: Partial<Record<'problemRead' | 'figureDraft' | 'solve' | 'workRead' | 'grade', number>>;
@@ -37,6 +40,9 @@ export type SessionEvent =
   | { type: 'problem_photos'; photos: PhotoRef[] }
   | { type: 'problem_read_request' } | { type: 'problem_read_cancel' }
   | { type: 'problem_read'; outcome: ReadOutcome; ms: number }
+  | { type: 'auto_solved'; outcome: ReadOutcome; ms: number }
+  | { type: 'auto_task'; task: ProblemSpec['task'] }
+  | { type: 'auto_failed'; reason: AutoSolveFailure }
   | { type: 'spec_confirmed' | 'manual_spec'; spec: ProblemSpec; graphLayout?: GraphLayout; next?: ProblemDestination }
   | { type: 'work_capture'; source: 'photo' | 'manual' }
   | { type: 'work_photos'; photos: PhotoRef[] }

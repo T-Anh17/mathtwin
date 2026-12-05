@@ -42,6 +42,10 @@ import { App } from '../src/App.js';
 import { OnlineSettings } from '../src/OnlineSettings.js';
 import { ReaderNotice } from '../src/ReaderNotice.js';
 import { ProblemFlowScreen } from '../src/ProblemFlowScreen.js';
+import { PhotoSolveFlow } from '../src/PhotoSolveFlow.js';
+import { autoSolveVi } from '../src/auto-solve.vi.js';
+import type { Readers } from '../src/flow/reading.js';
+import type { SessionEvent } from '../src/flow/types.js';
 import { ProblemEntryScreen } from '../src/ProblemEntryScreen.js';
 import { CameraScreen } from '../src/CameraScreen.js';
 import { SessionScreen } from '../src/SessionScreen.js';
@@ -129,7 +133,7 @@ it('auto-starts online problem reading from Home and follows online/offline brow
   await storage.close();
 });
 
-it('returns to manual entry after auth failure and offers Settings without exposing server text', async () => {
+it('keeps the photo on the auth error sheet without exposing server text', async () => {
   vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockImplementation(async () => new Response(new Blob(['photo'], { type: 'image/png' }))));
   const request = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({ message: key }), { status: 401 }));
   const access = new OnlineAccess(memoryOnlineStore(), true, request); await access.saveKey(key, true);
@@ -138,13 +142,80 @@ it('returns to manual entry after auth failure and offers Settings without expos
   let session = sessionReducer(createSession('failure', ''), { type: 'problem_photos', photos: [{ id: 'p0', page: 0, width: 1, height: 1 }] });
   session = sessionReducer(session, { type: 'problem_read_request' });
   const onEvent = vi.fn((event: Parameters<typeof sessionReducer>[1]) => { session = sessionReducer(session, event); });
-  const render = () => screen(() => ProblemFlowScreen({ session, busy: false, readers, readerReady: false,
-    photoStore: { ...storage.photos, url: async () => 'blob:photo' }, onEvent, onBack: () => {}, onSettings: () => {} }));
+  const render = () => screen(() => PhotoSolveFlow({ session, busy: false, readers, preview: false,
+    photoStore: { ...storage.photos, url: async () => 'blob:photo' }, onEvent, onBack: () => {}, onManual: () => {}, onSettings: () => {} }));
   render(); runEffects();
   await vi.waitFor(() => expect(session.stage).toBe('problem_confirm'));
   const html = renderToStaticMarkup(render());
-  expect(html).toContain(m.fallback(m.reasons.auth, true)); expect(html).toContain(m.settings);
-  expect(html).toContain('textarea'); expect(html).not.toContain(key); expect(session.solution).toBeUndefined();
+  expect(html).toContain(autoSolveVi.reasons.auth); expect(html).toContain(autoSolveVi.retry);
+  expect(html).not.toContain('textarea'); expect(html).not.toContain(key); expect(session.solution).toBeUndefined();
+  await storage.close();
+});
+
+it('retries the same stored photo after a mid-read outage and reaches solution without a Solve tap', async () => {
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockImplementation(async () => new Response(new Blob(['photo'], { type: 'image/png' }))));
+  const outcome = await previewReaders().problem([]); outcome.spec!.uncertain = []; outcome.graphUncertain = [];
+  const problem = vi.fn<Readers['problem']>().mockRejectedValueOnce({ code: 'offline' }).mockResolvedValue(outcome);
+  const readers: Readers = { ...previewReaders(), onlineProblem: () => true, problem };
+  const storage = createMemoryStorage(); const photoStore = { ...storage.photos, url: vi.fn(async () => 'blob:photo') };
+  const photos = [{ id: 'retained-photo', page: 0, width: 1, height: 1 }];
+  let session = sessionReducer(createSession('retry', ''), { type: 'problem_photos', photos });
+  session = sessionReducer(session, { type: 'problem_read_request' });
+  const onEvent = async (event: SessionEvent) => { session = sessionReducer(session, event); await storage.sessions.put(session); };
+  const render = () => screen(() => PhotoSolveFlow({ session, busy: false, readers, preview: false,
+    photoStore, onEvent, onBack: () => {}, onManual: () => {} }));
+  render(); runEffects();
+  await vi.waitFor(() => expect(session.autoSolve).toMatchObject({ kind: 'manual', reason: 'offline' }));
+  expect(session.problemPhotos).toEqual(photos); expect(problem).toHaveBeenCalledOnce();
+  button(render(), autoSolveVi.retry)();
+  await vi.waitFor(() => expect(session.stage).toBe('problem_reading'));
+  render(); runEffects();
+  await vi.waitFor(() => expect(session.stage).toBe('solution'));
+  expect(problem).toHaveBeenCalledTimes(2); expect(session.problemPhotos).toEqual(photos);
+  expect((await storage.sessions.get(session.id))?.solution).toBeDefined();
+  expect(session.specConfirmed).toBe(true); await storage.close();
+});
+
+it.each(['offline', 'no_key'] as const)('does not invoke the problem reader when unavailable: %s', async (reason) => {
+  const storage = createMemoryStorage();
+  const problem = vi.fn<Readers['problem']>();
+  const readers = { ...previewReaders(), problem, onlineProblem: () => false, onlineReason: () => reason };
+  let session = sessionReducer(createSession('unavailable', ''), { type: 'problem_photos', photos: [{ id: 'photo', page: 0, width: 1, height: 1 }] });
+  const onManual = vi.fn(), onSettings = vi.fn();
+  const photoStore = { ...storage.photos, url: async () => 'blob:photo' };
+  const render = () => screen(() => PhotoSolveFlow({ session, busy: false, readers, preview: false, photoStore,
+    onEvent: (event) => { session = sessionReducer(session, event); }, onBack: () => {}, onManual, onSettings }));
+  render(); runEffects();
+  await vi.waitFor(() => expect(session.autoSolve).toMatchObject({ kind: 'manual', reason }));
+  expect(problem).not.toHaveBeenCalled();
+  const html = renderToStaticMarkup(render()); expect(html).toContain(autoSolveVi.manual);
+  if (reason === 'no_key') { button(render(), autoSolveVi.settings)(); expect(onSettings).toHaveBeenCalledOnce(); }
+  const tree = render();
+  const manualButton = find(tree, (node) => node.type === 'button' && Children.toArray(node.props.children).includes(autoSolveVi.manual));
+  if (!isValidElement<{ onClick: () => void }>(manualButton)) throw new Error('Missing manual action');
+  manualButton.props.onClick(); expect(onManual).toHaveBeenCalledOnce(); await storage.close();
+});
+
+it('cancels in-flight reading back to camera, preserves the durable photo and discards a late outcome', async () => {
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(new Blob(['photo'], { type: 'image/png' }))));
+  const outcome = await previewReaders().problem([]);
+  let finish: ((value: typeof outcome) => void) | undefined;
+  const problem = vi.fn<Readers['problem']>(() => new Promise((resolve) => { finish = resolve; }));
+  const readers = { ...previewReaders(), onlineProblem: () => true, problem };
+  const storage = createMemoryStorage(); const photoStore = { ...storage.photos, url: async () => 'blob:photo' };
+  const photos = [{ id: 'photo', page: 0, width: 1, height: 1 }];
+  let session = sessionReducer(createSession('cancel', ''), { type: 'problem_photos', photos });
+  session = sessionReducer(session, { type: 'problem_read_request' });
+  const onBack = vi.fn();
+  const render = () => screen(() => PhotoSolveFlow({ session, busy: false, readers, preview: false, photoStore,
+    onEvent: async (event) => { session = sessionReducer(session, event); await storage.sessions.put(session); }, onBack, onManual: () => {} }));
+  render(); runEffects(); await vi.waitFor(() => expect(problem).toHaveBeenCalledOnce());
+  const cancel = find(render(), (node) => node.type === 'button' && 'aria-label' in node.props && node.props['aria-label'] === autoSolveVi.cancel);
+  if (!isValidElement<{ onClick: () => void }>(cancel)) throw new Error('Missing cancel');
+  cancel.props.onClick(); await vi.waitFor(() => expect(onBack).toHaveBeenCalledOnce());
+  finish!(outcome); await Promise.resolve();
+  expect(session.solution).toBeUndefined(); expect(session.problemPhotos).toEqual(photos);
+  expect((await storage.sessions.get(session.id))?.problemPhotos).toEqual(photos);
   await storage.close();
 });
 

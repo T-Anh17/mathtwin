@@ -39,7 +39,7 @@ function freeze(value: unknown): void {
 }
 
 describe('4.1 session reducer', () => {
-  it('enters confirmation directly from photos and can still show only the solution', () => {
+  it('opens the automatic photo flow; explicit manual confirmation still solves a valid spec', () => {
     const stop = reduce({ ...fresh(), quickPhoto: true }, { type: 'problem_photos', photos: [photo] });
     expect(stop.stage).toBe('problem_confirm');
     expect(stop.solution).toBeUndefined();
@@ -47,9 +47,8 @@ describe('4.1 session reducer', () => {
     expect(reduce(stop, { type: 'problem_capture', photos: stop.problemPhotos }).quickPhoto).toBe(true);
     const confirm = stop;
     const html = renderToStaticMarkup(createElement(SessionScreen, { session: confirm, busy: false, onEvent: () => {}, onBack: () => {} }));
-    expect(html).toContain(entryVi.solve);
-    // Photos load asynchronously; both secondary grading actions are covered by entry.test.ts.
-    expect(html).toContain(entryVi.edges);
+    expect(html).toContain('photo-solve');
+    expect(html).not.toContain('textarea');
     expect(reduce(confirm, { type: 'spec_confirmed', spec }).stage).toBe('solution');
     expect(reduce(confirm, { type: 'spec_confirmed', spec: { ...spec, uncertain: [{ item: 'graph', candidates: [] }] }, next: 'same_photo' })).toEqual(confirm);
   });

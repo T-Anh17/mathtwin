@@ -19,6 +19,7 @@ export function SessionScreen({ session: s, busy, onEvent, onBack, resumed = fal
   useEffect(() => { window.scrollTo(0, 0); }, [s.stage]);
   const entering = ['problem_capture', 'problem_reading', 'problem_confirm'].includes(s.stage);
   const screen = entering || editingProblem ? <ProblemFlowScreen
+    editing={editingProblem}
     session={editingProblem ? { ...s, stage: 'problem_confirm' } : s} busy={busy} onEvent={async (event) => {
       await onEvent(event);
       if (event.type === 'manual_spec' || event.type === 'spec_confirmed') setEditingProblem(false);

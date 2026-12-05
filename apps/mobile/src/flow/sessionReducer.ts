@@ -6,6 +6,7 @@ import { sessionVi } from './messages.vi.js';
 import { combinedWorkLines } from './work-reading.js';
 import { taskSuggestion, initialProblem } from './confirmation.js';
 import { sessionVocabulary } from './work-vocabulary.js';
+import { autoSolveDecision } from './auto-solve.js';
 
 /** Identity and clock belong to the caller, keeping all transitions deterministic. */
 export function createSession(id: string, createdAt: string): Session {
@@ -24,7 +25,7 @@ const operations: SessionOperations = { solve, gradeWork };
 const workParsers = new WeakMap<ProblemSpec, ReturnType<typeof createWorkParser>>();
 
 function regrade(s: Session, ops: SessionOperations): Session {
-  if (!s.specConfirmed || !s.spec || !s.solution || !s.workSource || s.stage === 'work_reading' || s.workPages?.some((p) => p.needsRegion)) return s;
+  if (s.assumed?.length || !s.specConfirmed || !s.spec || !s.solution || !s.workSource || s.stage === 'work_reading' || s.workPages?.some((p) => p.needsRegion)) return s;
   let parser = workParsers.get(s.spec);
   if (!parser) { parser = createWorkParser(); workParsers.set(s.spec, parser); }
   let workGrade = ops.gradeWork(s.spec, parser(s.workLines, sessionVocabulary(s, s.spec)));
@@ -39,9 +40,10 @@ function regrade(s: Session, ops: SessionOperations): Session {
 }
 
 export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperations = operations): Session {
+  if (s.assumed?.length && (e.type.startsWith('work_') || e.type === 'manual_work' || e.type === 'review_ack')) return s;
   switch (e.type) {
     case 'problem_entry_photos': {
-      const { solution: _solution, problemRead: _read, problemPages: _pages, readerId: _reader, ...draft } = clearWork(s);
+      const { solution: _solution, problemRead: _read, problemPages: _pages, readerId: _reader, autoSolve: _auto, assumed: _assumed, ...draft } = clearWork(s);
       return { ...draft, problemPhotos: structuredClone(e.photos), stage: 'problem_confirm', specConfirmed: false, timings: {} };
     }
     case 'work_restore': {
@@ -92,13 +94,35 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
       return { ...createSession(s.id, s.createdAt), ...(s.quickPhoto ? { quickPhoto: true } : {}),
         problemPhotos: structuredClone(e.photos), stage: 'problem_confirm' };
     }
-    case 'problem_read_request':
+    case 'problem_read_request': {
+      const { autoSolve: _auto, ...rest } = s;
       return s.stage === 'problem_confirm' && !s.specConfirmed && s.problemPhotos.length
-        ? { ...s, stage: 'problem_reading' } : s;
+        ? { ...rest, stage: 'problem_reading', ...(s.autoSolve?.kind === 'manual' ? { problemPages: [] } : {}) } : s;
+    }
     case 'problem_read_cancel': {
       if (s.stage !== 'problem_reading') return s;
       const { problemRead: _read, spec: _spec, solution: _solution, graphLayout: _layout, readerId: _reader, ...rest } = s;
       return { ...rest, stage: 'problem_confirm', specConfirmed: false, specSource: 'photo' };
+    }
+    case 'auto_failed':
+      return ['problem_reading', 'problem_confirm'].includes(s.stage) && !s.specConfirmed
+        ? { ...s, stage: 'problem_confirm', autoSolve: { kind: 'manual', reason: e.reason, ...(s.spec ? { draft: s.spec } : {}) } } : s;
+    case 'auto_task': {
+      if (s.autoSolve?.kind !== 'ask_task' || !s.problemRead) return s;
+      const outcome = structuredClone(s.problemRead);
+      outcome.spec = { ...s.autoSolve.spec, task: structuredClone(e.task),
+        uncertain: (s.autoSolve.spec.uncertain ?? []).filter((u) => !u.item.startsWith('task.') && u.item !== 'questionFormat') };
+      return sessionReducer({ ...s, stage: 'problem_reading' }, { type: 'auto_solved', outcome, ms: s.timings.problemRead ?? 0 }, ops);
+    }
+    case 'auto_solved': {
+      if (s.stage !== 'problem_reading') return s;
+      const outcome = structuredClone(e.outcome), decision = autoSolveDecision(outcome);
+      const next = { ...clearWork(s), problemRead: outcome, autoSolve: decision, readerId: outcome.usage.engine,
+        specSource: 'photo' as const, timings: { ...s.timings, problemRead: s.problemPages?.length ? s.problemPages.reduce((n, p) => n + p.ms, 0) : e.ms } };
+      if (decision.kind !== 'solve') return { ...next, stage: 'problem_confirm', specConfirmed: false,
+        ...(decision.kind === 'ask_task' ? { spec: decision.spec } : decision.draft ? { spec: decision.draft } : {}) };
+      return { ...next, stage: 'solution', spec: decision.spec, assumed: decision.assumed,
+        specConfirmed: decision.assumed.length === 0, solution: ops.solve(decision.spec) };
     }
     case 'problem_read': {
       if (s.stage !== 'problem_reading') return s;
@@ -108,11 +132,11 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
         timings: { ...s.timings, problemRead: s.problemPages?.reduce((n, p) => n + p.ms, 0) ?? e.ms }, readerId: outcome.usage.engine };
     }
     case 'manual_spec': case 'spec_confirmed': {
-      if (e.type === 'spec_confirmed' && s.stage !== 'problem_confirm' && !s.specConfirmed) return s;
+      if (e.type === 'spec_confirmed' && s.stage !== 'problem_confirm' && !s.specConfirmed && s.stage !== 'solution') return s;
       if (!validateSpec(e.spec).ok || e.spec.uncertain?.length) return s;
       const spec = structuredClone(e.spec);
       const changed = JSON.stringify(s.spec) !== JSON.stringify(spec);
-      const { workGrade: _grade, graphLayout: oldLayout, ...rest } = s;
+      const { workGrade: _grade, graphLayout: oldLayout, autoSolve: _auto, assumed: _assumed, ...rest } = s;
       const graphLayout = e.graphLayout ?? (JSON.stringify(s.spec?.graph) === JSON.stringify(spec.graph) ? oldLayout : undefined);
       const { solve: _solveMs, grade: _gradeMs, ...timings } = s.timings;
       const next = regrade({ ...rest, spec, ...(graphLayout ? { graphLayout: structuredClone(graphLayout) } : {}), specConfirmed: true, specSource: e.type === 'manual_spec' ? 'manual' : s.specSource,
@@ -124,7 +148,7 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
       return sessionReducer(next, { type: 'work_capture', source: 'photo' }, ops);
     }
     case 'work_capture':
-      return s.stage === 'solution' && s.specConfirmed && s.solution
+      return !s.assumed?.length && s.stage === 'solution' && s.specConfirmed && s.solution
         ? { ...s, stage: 'work_capture', workSource: e.source } : s;
     case 'work_photos': {
       if (!s.specConfirmed || !s.solution || !e.photos.length) return s;

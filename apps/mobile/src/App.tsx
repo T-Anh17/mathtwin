@@ -20,7 +20,7 @@ import type { PhotoRef, Session, SessionEvent } from './flow/types.js';
 import type { SessionStore, PhotoStore, StorageUsage } from './flow/store.js';
 import type { Readers } from './flow/reading.js';
 import { nativeProblemReaders } from './problem-readers.js';
-import { previewReaders } from './preview-readers.js';
+import { previewReaders, cameraPreviewReaders } from './preview-readers.js';
 import type { HistoryItem, ReaderStatus, Tab } from './product-types.js';
 import manifest from '../../../tools/models/manifest.json';
 import { preferredHandwritingModel } from './handwriting-model.js';
@@ -47,7 +47,9 @@ export function App({ sessionStore, photoStore, readers: injectedReaders, online
       const { models } = await mobile.models();
       return preferredHandwritingModel(models) === 'h2' && models.some((model) => model.model === 'h2' && model.ready);
     }));
-  const readers = injectedReaders ?? defaultReaders;
+  const [previewCameraReaders] = useState(() => cameraPreviewReaders(typeof window === 'undefined' ? 'ok' : new URLSearchParams(window.location?.search).get('tt') ?? 'ok'));
+  // Labelled web demonstration only; real configured keys always use the online gate.
+  const readers = injectedReaders ?? (preview && !injectedOnlineAccess && !online.hasKey ? previewCameraReaders : defaultReaders);
   const [page, setPage] = useState<Page>('home');
   const [returnPage, setReturnPage] = useState<Tab>('home');
   const [session, setSession] = useState<Session | null>(null);

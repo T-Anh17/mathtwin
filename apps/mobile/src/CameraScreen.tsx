@@ -6,7 +6,7 @@ import type { CameraState } from './live-camera.js';
 import { fileDataUrl } from './capture.js';
 import type { CaptureMethod } from './flow/types.js';
 import type { Tab } from './product-types.js';
-import samplePhoto from './assets/bai-lam.png';
+import samplePhoto from './assets/de-bai.png';
 import './camera.css';
 
 export interface CameraProps {

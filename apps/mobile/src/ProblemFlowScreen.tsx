@@ -17,14 +17,15 @@ import { settingsVi } from './settings.vi.js';
 import './problem.css';
 import { ReaderNotice } from './ReaderNotice.js';
 import { GeminiReadError } from '@mathtwin/reader-gemini';
+import { PhotoSolveFlow } from './PhotoSolveFlow.js';
 
 function blobOf(data: string): Blob {
   const parts = data.split(','), bytes = atob(parts[1]!);
   return new Blob([Uint8Array.from(bytes, (v) => v.charCodeAt(0))], { type: parts[0]!.includes('image/png') ? 'image/png' : 'image/jpeg' });
 }
-export function ProblemFlowScreen({ session: s, busy, photoStore, readers, readerReady = false, preview = false, developerMode = false, onEvent, onBack, onSettings }: {
+export function ProblemFlowScreen({ session: s, busy, photoStore, readers, readerReady = false, preview = false, developerMode = false, editing = false, onEvent, onBack, onSettings }: {
   session: Session; busy: boolean; photoStore?: PhotoStore; readers?: Readers; readerReady?: boolean; preview?: boolean;
-  onEvent: (event: SessionEvent) => void | Promise<void>; onBack: () => void; onSettings?: () => void; developerMode?: boolean;
+  onEvent: (event: SessionEvent) => void | Promise<void>; onBack: () => void; onSettings?: () => void; developerMode?: boolean; editing?: boolean;
 }) {
   const [photos, setPhotos] = useState<ProblemPhoto[]>([]);
   const [manual, setManual] = useState(s.specSource === 'manual');
@@ -44,7 +45,7 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
     return () => { live = false; };
   }, [photoKey, photoStore]);
   useEffect(() => {
-    if (!readers || (!developerMode && !readers.onlineProblem) || !photoStore
+    if (!developerMode || !readers || !photoStore
       || !shouldReadProblem(s.stage, { manual, readerReady: !!readers.onlineProblem || readerReady, available: true })) return;
     const controller = new AbortController(); abort.current = controller;
     let live = true;
@@ -119,6 +120,10 @@ export function ProblemFlowScreen({ session: s, busy, photoStore, readers, reade
     abort.current?.abort(); setWorking(false);
     void Promise.resolve(onEvent({ type: 'problem_read_cancel' })).then(() => setError(settingsVi.cancelled)).catch(() => setError(m.failed));
   };
+  if (!developerMode && !editing && !manual && s.specSource === 'photo' && s.problemPhotos.length
+    && !(s.stage === 'problem_confirm' && s.problemRead && !s.autoSolve)) return <PhotoSolveFlow
+    session={s} busy={busy} preview={preview} {...(readers ? { readers } : {})} {...(photoStore ? { photoStore } : {})}
+    onEvent={onEvent} onBack={onBack} onManual={() => setManual(true)} {...(onSettings ? { onSettings } : {})}/>;
   if (manual || s.stage === 'problem_confirm' || !developerMode && !readers?.onlineProblem && s.stage === 'problem_reading') return <div data-stage={s.stage}>{banner}<ProblemConfirmScreen
     {...(s.spec ? { initialSpec: s.spec } : {})} {...(s.graphLayout ? { initialLayout: s.graphLayout } : {})}
     {...(retainedOutcome ? { outcome: retainedOutcome } : {})} pages={retainedOutcome ? s.problemPages ?? [] : []} photos={photos} manual={manualEntry} busy={busy || working}

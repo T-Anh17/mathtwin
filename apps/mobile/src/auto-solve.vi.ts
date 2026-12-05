@@ -1,0 +1,30 @@
+import type { AutoSolveFailure } from './flow/auto-solve.js';
+
+export const autoSolveVi = {
+  sampleQuestion: 'Dùng Dijkstra tìm đường đi ngắn nhất từ A đến D.',
+  reading: 'Đang đọc đề…', readingImage: 'Đang đọc ảnh…',
+  found: (vertices: number, edges: number) => `Đã thấy ${vertices} đỉnh, ${edges} cạnh`,
+  phases: ['Đọc ảnh', 'Dựng đồ thị', 'Giải'], cancel: 'Hủy',
+  failed: 'Chưa đọc được đề', retry: 'Thử lại', manual: 'Gõ đề thay vì chờ', settings: 'Thêm khóa trong Cài đặt',
+  ask: 'Đề này hỏi gì?', askHelp: 'Máy đọc được đồ thị nhưng chưa chắc câu hỏi. Chọn một, máy giải ngay.',
+  seen: (text: string) => `Máy đọc được dòng: “${text}”`, solve: 'Giải',
+  photo: 'Ảnh đề bài', preview: 'Bản xem thử', understood: 'Máy hiểu', unsure: 'Máy chưa chắc',
+  confirmBeforeGrade: 'Sửa và xác nhận đề trước khi chấm bài làm.',
+  tasks: { shortest_path: 'Đường đi ngắn nhất', euler: 'Chu trình Euler', hamilton: 'Chu trình Hamilton', degree: 'Bậc của đỉnh',
+    tsp: 'Người du lịch', postman: 'Người đưa thư', connectivity: 'Liên thông', elements: 'Đếm đỉnh, cạnh' },
+  reasons: {
+    offline: 'Máy cần mạng để đọc ảnh đề. Ảnh đã được giữ lại — có mạng hãy thử lại, không phải chụp lại.',
+    no_key: 'Máy cần khóa Gemini để đọc ảnh đề. Ảnh đã được giữ lại.',
+    disabled: 'Đọc ảnh online đang tắt. Bật lại trong Cài đặt hoặc gõ đề từ ảnh đã giữ.',
+    consent: 'Cần đồng ý gửi ảnh tới Google trong Cài đặt trước khi đọc. Ảnh đã được giữ lại.',
+    storage: 'Chưa truy cập được khóa đã lưu. Kiểm tra Cài đặt rồi thử lại với ảnh đã giữ.',
+    auth: 'Khóa Gemini chưa hợp lệ. Kiểm tra khóa trong Cài đặt rồi thử lại. Ảnh đã được giữ lại.',
+    quota: 'Đã hết lượt đọc ảnh Gemini. Thử lại sau hoặc gõ đề từ ảnh đã giữ.',
+    server: 'Dịch vụ đọc ảnh đang gặp lỗi. Thử lại sau với ảnh đã giữ.',
+    timeout: 'Đọc ảnh quá lâu. Thử lại với ảnh đã giữ hoặc gõ đề.',
+    bad_response: 'Máy chưa đọc được dữ liệu đề. Thử lại với ảnh đã giữ hoặc gõ đề.',
+    blocked: 'Dịch vụ không đọc được ảnh này. Thử lại hoặc gõ đề từ ảnh đã giữ.',
+    invalid_spec: 'Dữ liệu đọc được chưa tạo thành đề hợp lệ. Thử lại hoặc sửa đề từ ảnh đã giữ.',
+    no_graph: 'Máy chưa nhận ra đồ thị trong ảnh. Thử lại hoặc gõ đề từ ảnh đã giữ.',
+  } satisfies Record<AutoSolveFailure, string>,
+};

@@ -162,17 +162,20 @@ it('cancels a Gemini request without starting offline inference', async () => {
   expect(offline.readLines).not.toHaveBeenCalled();
 });
 
-it('reads a problem without local B/D, prefills the task, and never solves before explicit confirmation', async () => {
+it('reads a problem without local B/D and solves immediately while retaining uncertain graph data', async () => {
   const { readers } = await setup(vi.fn<typeof fetch>().mockImplementation(async () => response(envelope(draft))));
   expect(readers.figure).toBeUndefined();
   let session = sessionReducer(createSession('online-problem', ''), { type: 'problem_photos', photos: [{ id: 'p0', page: 0, width: 120, height: 100 }] });
   session = sessionReducer(session, { type: 'problem_read_request' });
   const outcome = await readProblemPages({ count: 1, readers, signal: new AbortController().signal, load: async () => image,
     progress: () => {}, checkpoint: async (reading) => { session = sessionReducer(session, { type: 'problem_page', reading }); } });
-  session = sessionReducer(session, { type: 'problem_read', outcome, ms: 0 });
-  expect(session.stage).toBe('problem_confirm'); expect(session.specConfirmed).toBe(false); expect(session.solution).toBeUndefined();
+  session = sessionReducer(session, { type: 'auto_solved', outcome, ms: 0 });
+  expect(session.stage).toBe('problem_confirm'); expect(session.autoSolve?.kind).toBe('ask_task'); expect(session.solution).toBeUndefined();
   expect(session.readerId).toBe('gemini'); expect(session.spec?.task).toMatchObject({ type: 'degree', vertices: ['A'] });
   expect(session.spec?.uncertain?.length).toBeGreaterThan(0); expect(JSON.stringify(session)).not.toContain(key);
+  session = sessionReducer(session, { type: 'auto_task', task: { type: 'degree', vertices: ['A'] } });
+  expect(session.stage).toBe('solution'); expect(session.solution).toBeDefined();
+  expect(session.assumed?.length).toBeGreaterThan(0); expect(session.specConfirmed).toBe(false);
 });
 
 it('rejects credential echoes before they can reach a session', async () => {
