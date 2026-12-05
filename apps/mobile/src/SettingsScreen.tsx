@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import manifest from '../../../tools/models/manifest.json';
-import { BottomNav } from './product-ui.js';
+import { Topbar } from './product-ui.js';
 import { productVi } from './product-messages.vi.js';
 import { settingsVi as m } from './settings.vi.js';
 import { messageFor } from './messages.vi.js';
@@ -45,7 +45,7 @@ export function SettingsScreen({ onNavigate, onBenchmark, onDemo, onResume, mode
     finally { await refresh(); }
   });
   const disabled = busy || working;
-  return <div className="screen settings-screen"><div className="topbar" style={{ paddingLeft: 16 }}><h1>{productVi.settings}</h1></div><div className="content">
+  return <div className="screen settings-screen"><Topbar title={productVi.settings} onBack={() => { if (!disabled) onNavigate('home'); }}/><div className="content">
     {onResume && <button className="btn btn-outline btn-block" disabled={disabled} onClick={onResume}>{m.resumeGrading}</button>}
     {onlineAccess && <OnlineSettings access={onlineAccess} preview={preview ?? false} disabled={disabled}/>}
     <h2 className="section-title">{m.models}</h2><p>{m.downloadNote}</p>
@@ -84,5 +84,5 @@ export function SettingsScreen({ onNavigate, onBenchmark, onDemo, onResume, mode
     {message && <p role="status" className="banner">{message}</p>}
     <label className="settings-toggle"><input type="checkbox" checked={developerMode} disabled={disabled || !onDeveloperMode}
       onChange={(event) => onDeveloperMode?.(event.target.checked)}/>{m.developerMode}</label>
-  </div><BottomNav active="settings" onNavigate={(tab) => { if (!disabled) onNavigate(tab); }}/></div>;
+  </div></div>;
 }

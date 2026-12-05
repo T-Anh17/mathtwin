@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MathTwin · Wireframe chụp là giải</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Patrick+Hand&display=swap&subset=vietnamese" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>
+/* ===== Token của dự án (apps/mobile/src/tokens.css), chép nguyên ===== */
+:root {
+  --app-font: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --primary: #1f2d55; --primary-hover: #34416a; --primary-foreground: #ffffff; --primary-light: rgb(31 45 85 / 0.06);
+  --brand-amber: #c8892b; --brand-amber-soft: #f6ead6;
+  --background: #f5f2eb; --surface: #fffdf9; --foreground: #23242b; --muted: #6b665c;
+  --border: #efe9de; --border-strong: #e3dbcc; --item-hover: #f5f2eb; --secondary: #ece7dc; --button-hover: #f1ede4;
+  --ring-focus: rgb(31 45 85 / 0.1); --border-focus: var(--primary);
+  --elevation-popover: 0 10px 15px -3px rgb(35 30 20 / 0.1), 0 4px 6px -4px rgb(35 30 20 / 0.1);
+  --elevation-modal: 0 20px 25px -5px rgb(35 30 20 / 0.12), 0 8px 10px -6px rgb(35 30 20 / 0.1);
+  --success-bg: #ecfdf5; --success: #007a55;
+  --error-bg: #fef2f2; --error-strong: #c10007; --error: #fb2c36; --error-border: #ffc9c9;
+  --warning-bg: #fffbeb; --warning: #bb4d00;
+  --neutral-bg: #f1eee7; --neutral: #52525c;
+  --radius: 12px;
+  /* Nền máy ảnh: mực đậm hơn --primary một bậc, chỉ dùng cho màn chụp/đang đọc */
+  --camera: #0d1326;
+}
+/* Nấc Xám: chỉ tắt màu nhấn + màu trạng thái, mọi thứ khác giữ token */
+:root[data-mau="xam"] {
+  --primary: #3f3f46; --primary-hover: #52525b; --primary-light: rgb(63 63 70 / .06); --ring-focus: rgb(63 63 70 / .12);
+  --brand-amber: #8c8c8c; --brand-amber-soft: #ededed; --camera: #18181b;
+  --success-bg: #f1f1f1; --success: #52525b; --error-bg: #f1f1f1; --error-strong: #3f3f46; --error: #71717a; --error-border: #d4d4d8;
+  --warning-bg: #f4f4f5; --warning: #52525b;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #e7e4dd; font-family: var(--app-font); color: var(--foreground); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+
+/* ===== Thanh công cụ wireframe (ngoài bản thiết kế) ===== */
+.wf-bar { position: relative; z-index: 50; display: flex; align-items: center; gap: 24px; height: 56px; padding: 0 16px; overflow-x: auto; white-space: nowrap;
+  background: #fff; border-bottom: 1px solid #e5e5e5; color: #737373; font: 14px/1 system-ui, -apple-system, sans-serif; }
+.wf-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.wf-set { display: flex; align-items: center; gap: 2px; flex-shrink: 0; padding: 3px; border-radius: 10px; background: #f4f4f5; }
+.wf-set a { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; min-width: 32px; padding: 0 10px; border-radius: 7px; color: #737373; text-decoration: none; }
+.wf-set a:hover { color: #171717; }
+.wf-set a[aria-current="page"] { background: #fff; color: #171717; font-weight: 500; box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px rgb(0 0 0 / .04); }
+.wf-set a[data-recommended]::after { content: ""; position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: #1f2d55; }
+.wf-switch { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; color: #737373; text-decoration: none; }
+.wf-switch i { position: relative; width: 36px; height: 20px; border-radius: 10px; background: #e4e4e7; }
+.wf-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: translate .15s; }
+.wf-switch[aria-checked="true"] i { background: #171717; }
+.wf-switch[aria-checked="true"] i::after { translate: 16px 0; }
+.wf-menu { flex-shrink: 0; position: relative; }
+.wf-menu summary { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer; list-style: none; }
+.wf-menu summary::-webkit-details-marker { display: none; }
+.wf-menu summary:hover, .wf-menu[open] summary { background: #f4f4f5; }
+.wf-menu b { color: #171717; font-weight: 500; }
+.wf-menu svg { width: 16px; height: 16px; }
+.wf-popover { position: fixed; z-index: 60; display: grid; min-width: 200px; padding: 4px; background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .08); }
+.wf-popover a { display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: 6px; color: #404040; text-decoration: none; }
+.wf-popover a:hover, .wf-popover a[aria-current="page"] { background: #f4f4f5; color: #171717; }
+.wf-reason { border-bottom: 1px solid #e5e5e5; background: #fafafa; color: #404040; font: 13px/1.5 system-ui, -apple-system, sans-serif; }
+.wf-reason summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 44px; padding: 8px 16px; cursor: pointer; list-style: none; }
+.wf-reason summary::-webkit-details-marker { display: none; }
+.wf-reason-name { color: #171717; font-weight: 600; white-space: nowrap; }
+.wf-reason-tag { flex-shrink: 0; height: 20px; padding: 0 8px; border-radius: 10px; background: #eef0f6; color: #1f2d55; font-size: 12px; font-weight: 500; line-height: 20px; }
+.wf-reason-why { flex: 1; min-width: 0; overflow: hidden; color: #525252; text-overflow: ellipsis; white-space: nowrap; }
+.wf-reason[open] .wf-reason-why { white-space: normal; }
+.wf-reason-toggle { display: inline-flex; align-items: center; gap: 4px; height: 28px; margin-left: auto; padding: 0 8px; border-radius: 6px; color: #171717; font-weight: 500; }
+.wf-reason-toggle svg { width: 16px; height: 16px; transition: rotate .15s; }
+.wf-reason[open] .wf-reason-toggle svg { rotate: 180deg; }
+.wf-reason-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px 16px 16px; }
+.wf-reason-cols { display: grid; max-width: 1120px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px 32px; }
+.wf-reason h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: #171717; font-size: 12px; font-weight: 600; }
+.wf-reason h3 i { width: 6px; height: 6px; border-radius: 50%; background: #a3a3a3; }
+.wf-reason h3 i[data-tone="uu"] { background: #16a34a; } .wf-reason h3 i[data-tone="nhuoc"] { background: #d97706; }
+.wf-reason ul { display: grid; gap: 2px; margin: 0; padding-left: 16px; } .wf-reason p { margin: 0; }
+.wf-reason-tips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid #ebebeb; }
+.wf-reason-tips h3 { margin: 0 4px 0 0; }
+.wf-reason-tips button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid #e5e5e5; border-radius: 8px; background: #fff; color: #262626; font: inherit; white-space: nowrap; cursor: pointer; }
+.wf-reason-tips button svg { width: 14px; height: 14px; color: #737373; }
+.wf-reason-tips button [data-icon="da-chep"], .wf-reason-tips button[data-copied] [data-icon="chep"] { display: none; }
+.wf-reason-tips button[data-copied] [data-icon="da-chep"] { display: block; color: #16a34a; }
+@media (max-width: 767px) { .wf-reason-why { order: 1; flex-basis: 100%; } .wf-reason-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .wf-reason-tips h3 { flex-basis: 100%; } }
+
+/* ===== Sân khấu: các màn xếp theo luồng ===== */
+#wf-design { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px 28px; padding: 28px 16px 56px; }
+.flow { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.flow-cap { display: flex; align-items: center; gap: 8px; font: 500 13px/1.3 system-ui, sans-serif; color: #404040; max-width: 375px; }
+.flow-cap b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #171717; color: #fff; font-size: 12px; flex-shrink: 0; }
+.phone { position: relative; width: 375px; height: 812px; border-radius: 44px; overflow: hidden; background: var(--background);
+  box-shadow: 0 0 0 10px #16161a, 0 0 0 11px #2a2a30, 0 30px 60px -20px rgb(0 0 0 / .35); isolation: isolate; }
+@media (max-width: 420px) { #wf-design { padding: 20px 0 40px; } .phone { box-shadow: none; border-radius: 0; } }
+.status { position: absolute; z-index: 30; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px 0 30px; font-size: 14px; font-weight: 600; }
+.status span:last-child { display: flex; gap: 5px; align-items: center; }
+.status svg { width: 16px; height: 16px; }
+.on-dark .status { color: #fff; }
+/* Số khối: ngoài mép phải trên của khối, không đè chữ */
+[data-wf-block] { position: relative; }
+[data-wf-block]::before { content: attr(data-wf-block); position: absolute; z-index: 25; top: -9px; right: -15px; display: grid; place-items: center; width: 18px; height: 18px;
+  border-radius: 5px; background: #171717; color: #fff; font: 600 11px/1 system-ui, sans-serif; pointer-events: none; }
+
+[data-wf-block].num-mid::before { right: auto; left: calc(50% - 9px); }
+.sheet[data-wf-block]::before { top: 8px; right: 14px; }
+.snap-card[data-wf-block]::before, .thumb[data-wf-block]::before { top: 10px; right: auto; left: 12px; }
+/* ===== Component của dự án (apps/mobile/src/ui.css) — tên class giữ nguyên ===== */
+.btn { height: 48px; padding: 0 20px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+.btn svg { width: 20px; height: 20px; }
+.btn-primary { background: var(--primary); color: var(--primary-foreground); } .btn-primary:hover { background: var(--primary-hover); }
+.btn-outline { background: var(--surface); border-color: var(--border-strong); color: var(--foreground); } .btn-outline:hover { background: var(--button-hover); }
+.btn-ghost { background: transparent; color: var(--primary); padding: 0 8px; height: 40px; }
+.btn-block { width: 100%; }
+.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 12px; color: var(--foreground); cursor: pointer; }
+.icon-btn svg { width: 22px; height: 22px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge svg { width: 14px; height: 14px; }
+.v-wrong { background: var(--error-bg); color: var(--error-strong); }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-strong); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.chip svg { width: 14px; height: 14px; }
+.sheet { position: absolute; z-index: 20; left: 0; right: 0; bottom: 0; color: var(--foreground); background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: var(--elevation-modal); display: flex; flex-direction: column; }
+.sheet-handle { width: 40px; height: 4px; border-radius: 4px; background: var(--border-strong); margin: 10px auto 6px; flex-shrink: 0; }
+.sheet-body { flex: 1; overflow-y: auto; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: none; }
+.sticky-actions { padding: 12px 16px 28px; background: var(--surface); border-top: 1px solid var(--border); display: flex; gap: 12px; flex-shrink: 0; }
+.verdict { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 16px; }
+.verdict-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0; background: rgb(255 255 255 / .7); }
+.verdict-icon svg { width: 24px; height: 24px; }
+.verdict h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.verdict p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
+.step-list { display: flex; flex-direction: column; }
+.step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 10px 0; position: relative; }
+.step::before { content: ""; position: absolute; left: 13px; top: 38px; bottom: -10px; width: 2px; background: var(--border-strong); }
+.step:last-child::before { display: none; }
+.step-dot { width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 700; z-index: 1; background: var(--secondary); color: var(--foreground); }
+.step-dot svg { width: 16px; height: 16px; }
+.step-ok .step-dot { background: var(--success-bg); color: var(--success); }
+.step-bad .step-dot { background: var(--error-strong); color: #fff; }
+.step-later { opacity: .45; }
+.step-text { font-size: 15px; line-height: 1.5; padding-top: 3px; }
+.step-text small { display: block; color: var(--muted); font-size: 13px; }
+.step-bad .step-text { font-weight: 600; }
+.graph-svg { display: block; width: 100%; height: auto; }
+.graph-svg line, .graph-svg path { stroke: var(--foreground); stroke-width: 2; fill: none; stroke-linecap: round; }
+.graph-svg .hl { stroke: var(--brand-amber); stroke-width: 5; }
+.graph-svg circle { fill: var(--surface); stroke: var(--foreground); stroke-width: 2; }
+.graph-svg circle.on { fill: var(--brand-amber); stroke: var(--brand-amber); }
+.graph-svg text { font: 600 14px var(--app-font); fill: var(--foreground); text-anchor: middle; dominant-baseline: central; }
+.graph-svg text.on { fill: #fff; }
+.graph-svg .w { font-size: 12px; font-weight: 600; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+.graph-svg .w.on { fill: var(--brand-amber); }
+.bottom-nav { height: 76px; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-top: 1px solid var(--border); padding-bottom: 12px; flex-shrink: 0; }
+.bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--muted); text-decoration: none; }
+.bottom-nav a svg { width: 22px; height: 22px; }
+.bottom-nav a[aria-current] { color: var(--primary); font-weight: 600; }
+.skeleton { background: linear-gradient(90deg, var(--secondary) 0%, #f3efe7 50%, var(--secondary) 100%); background-size: 200% 100%; animation: sk 1.4s infinite; border-radius: 8px; }
+@keyframes sk { to { background-position: -200% 0; } }
+
+/* ===== Mới cho luồng chụp là giải ===== */
+.cam { position: absolute; inset: 0; background: var(--camera); color: #fff; display: flex; flex-direction: column; }
+.cam-view { position: relative; flex: 1; overflow: hidden; }
+.cam-photo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.cam-photo svg { width: 112%; flex-shrink: 0; height: auto; transform: translateY(-28px) rotate(-3deg); filter: saturate(.9) brightness(.92); }
+.cam-dim { position: absolute; inset: 0; background: rgb(8 12 26 / .58);
+  -webkit-mask: linear-gradient(#000 0 0) top/100% 22% no-repeat, linear-gradient(#000 0 0) bottom/100% 30% no-repeat, linear-gradient(#000 0 0) left/6% 100% no-repeat, linear-gradient(#000 0 0) right/6% 100% no-repeat; }
+.frame { position: absolute; left: 6%; right: 6%; top: 22%; bottom: 30%; border-radius: 18px; }
+.frame i { position: absolute; width: 34px; height: 34px; border: 4px solid var(--brand-amber); }
+.frame i:nth-child(1) { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 18px; }
+.frame i:nth-child(2) { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 18px; }
+.frame i:nth-child(3) { left: -2px; bottom: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 18px; }
+.frame i:nth-child(4) { right: -2px; bottom: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 18px; }
+.cam-top { position: absolute; z-index: 5; top: 44px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; }
+.cam-top .icon-btn, .cam-tools .icon-btn { color: #fff; background: rgb(255 255 255 / .12); border-radius: 999px; }
+.cam-hint { position: absolute; z-index: 5; left: 0; right: 0; top: calc(22% - 44px); text-align: center; font-size: 14px; font-weight: 500; }
+.cam-hint span { display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgb(0 0 0 / .45); }
+.cam-tools { position: absolute; z-index: 5; left: 0; right: 0; bottom: 36px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 36px; }
+.cam-tools > :first-child { justify-self: start; } .cam-tools > :last-child { justify-self: end; }
+.cam-tools .icon-btn { width: 52px; height: 52px; } .cam-tools .icon-btn svg { width: 24px; height: 24px; }
+.cam-tool-label { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; color: rgb(255 255 255 / .8); }
+.shutter { width: 80px; height: 80px; border-radius: 50%; border: 4px solid #fff; background: transparent; padding: 5px; cursor: pointer; }
+.shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; }
+.scan-line { position: absolute; left: 6%; right: 6%; height: 3px; top: 40%; background: var(--brand-amber); box-shadow: 0 0 24px 6px rgb(200 137 43 / .55); border-radius: 3px; animation: scan 2.2s ease-in-out infinite alternate; }
+@keyframes scan { from { top: 23%; } to { top: 68%; } }
+.trace circle { fill: none; stroke: var(--brand-amber); stroke-width: 3.5; }
+.trace line { stroke: var(--brand-amber); stroke-width: 3; stroke-linecap: round; opacity: .9; }
+.trace line:nth-of-type(2) { animation-delay: .3s; } .trace line:nth-of-type(3) { animation-delay: .6s; } .trace line:nth-of-type(4) { animation-delay: .9s; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.read-sheet { padding: 0 20px 34px; gap: 14px; }
+.read-row { display: flex; align-items: center; gap: 12px; }
+.read-row h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.read-row p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.spinner { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-light); color: var(--primary); flex-shrink: 0; }
+.spinner svg { width: 22px; height: 22px; animation: spin 1s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+.read-steps { display: flex; gap: 6px; }
+.read-steps i { flex: 1; height: 4px; border-radius: 4px; background: var(--secondary); }
+.read-steps i.done { background: var(--primary); }
+.read-steps i.now { background: linear-gradient(90deg, var(--primary) 50%, var(--secondary) 50%); }
+
+.photo-strip { position: absolute; inset: 0 0 auto; height: 230px; overflow: hidden; background: #2b2b2b; }
+.scrim { position: absolute; z-index: 2; inset: 0 0 auto; height: 120px; background: linear-gradient(rgb(8 12 26 / .7), transparent); pointer-events: none; }
+.photo-strip svg { width: 118%; margin: -18px 0 0 -9%; transform: rotate(-3deg); }
+.understood { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--background); font-size: 13px; }
+.understood > svg { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; }
+.understood b { font-weight: 600; }
+.understood .grow { flex: 1; min-width: 0; line-height: 1.4; }
+.understood .edit { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--primary); flex-shrink: 0; cursor: pointer; }
+.understood .edit svg { width: 14px; height: 14px; }
+.answer { border-radius: 20px; padding: 18px 18px 20px; background: var(--primary); color: #fff; display: flex; flex-direction: column; gap: 6px; }
+.answer-label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-amber); }
+:root[data-mau="xam"] .answer-label { color: #d4d4d8; }
+.answer-q { font-size: 14px; opacity: .8; }
+.answer-main { font-size: 26px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+.answer-sub { display: flex; align-items: baseline; gap: 8px; font-size: 15px; opacity: .92; }
+.answer-sub b { font-size: 22px; font-weight: 800; color: var(--brand-amber); }
+:root[data-mau="xam"] .answer-sub b { color: #fff; }
+.graph-card { border: 1px solid var(--border); border-radius: 20px; padding: 8px 8px 4px; background: var(--surface); }
+.sec-head { display: flex; align-items: center; justify-content: space-between; }
+.sec-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.sec-head span { font-size: 13px; color: var(--muted); }
+.step-row { display: grid; grid-template-columns: 28px 1fr 20px; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--border); }
+.step-row:first-child { border-top: 0; }
+.step-row .step-dot { background: var(--primary-light); color: var(--primary); }
+.step-row > svg { width: 18px; height: 18px; color: var(--muted); margin-top: 5px; }
+.step-row.open .step-text small { margin-top: 4px; }
+.math { font-variant-numeric: tabular-nums; }
+.page-body > *, .sheet-body > * { flex-shrink: 0; }
+
+.page { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--background); }
+.page-top { height: 92px; padding: 40px 8px 0 4px; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.page-top h1 { margin: 0; flex: 1; font-size: 17px; font-weight: 600; }
+.page-body { flex: 1; overflow-y: auto; padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: none; }
+.thumb { border-radius: 16px; overflow: hidden; height: 132px; position: relative; background: #2b2b2b; }
+.thumb svg { width: 120%; margin: -40px 0 0 -10%; transform: rotate(-3deg); }
+.thumb .zoom { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; font-size: 12px; font-weight: 500; }
+.thumb .zoom svg { width: 14px; height: 14px; margin: 0; transform: none; }
+.pill-actions { position: absolute; z-index: 20; left: 16px; right: 16px; bottom: 28px; display: flex; gap: 10px; }
+.pill-actions .btn { border-radius: 999px; flex: 1; box-shadow: var(--elevation-popover); }
+
+.home-b { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.home-b .page-body { padding-top: 0; }
+.brand-row { height: 96px; padding: 44px 16px 0; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.brand-row b { font-size: 19px; font-weight: 700; letter-spacing: -.02em; color: var(--primary); }
+.brand-row b span { color: var(--brand-amber); }
+.snap-card { position: relative; border-radius: 28px; background: var(--camera); color: #fff; height: 380px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 22px; gap: 14px; }
+.snap-card .frame { top: 26px; bottom: 160px; left: 26px; right: 26px; }
+.snap-card .ghost-graph { position: absolute; top: 46px; left: 50px; right: 50px; opacity: .35; }
+.snap-card h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.snap-card p { margin: 0; font-size: 14px; opacity: .78; line-height: 1.5; }
+.snap-card .btn-snap { height: 56px; border-radius: 18px; background: #fff; color: var(--camera); font-size: 16px; }
+.snap-card .row { display: flex; gap: 10px; }
+.snap-card .row .btn { flex: 1; }
+.snap-card .btn-glass { height: 56px; border-radius: 18px; background: rgb(255 255 255 / .12); color: #fff; flex: 0 0 56px !important; padding: 0; }
+.recent { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.recent a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--border); color: inherit; text-decoration: none; }
+.recent a:first-child { border-top: 0; }
+.recent .mini { width: 44px; height: 44px; border-radius: 10px; background: var(--background); display: grid; place-items: center; flex-shrink: 0; color: var(--muted); }
+.recent .mini svg { width: 20px; height: 20px; }
+.recent .t { flex: 1; min-width: 0; } .recent .t div { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent .t small { font-size: 13px; color: var(--muted); }
+.link-manual { align-self: center; display: inline-flex; align-items: center; gap: 6px; height: 40px; font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: none; }
+.link-manual svg { width: 16px; height: 16px; }
+
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice button { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--border-strong); background: var(--surface); text-align: left; font-size: 14px; font-weight: 500; line-height: 1.3; cursor: pointer; }
+.choice button svg { width: 20px; height: 20px; color: var(--muted); flex-shrink: 0; }
+.choice button[aria-pressed="true"] { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--ring-focus); }
+.choice button[aria-pressed="true"] svg { color: var(--primary); }
+.choice button:hover { background: var(--button-hover); }
+.note { display: flex; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.note svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
+.err-icon { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--secondary); color: var(--foreground); }
+.err-icon svg { width: 26px; height: 26px; }
+.sheet h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.sheet p.lead { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.edge-input { width: 100%; min-height: 96px; resize: none; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); padding: 12px 14px; font: 500 16px/1.6 var(--app-font); color: var(--foreground); }
+.edge-input:focus { outline: 0; border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--ring-focus); }
+.field-label { font-size: 14px; font-weight: 600; margin-bottom: 6px; display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+.work-photo { position: absolute; inset: 0 0 auto; height: 300px; overflow: hidden; background: #2b2b2b; }
+.work-photo svg { margin-top: 40px !important; }
+.work-photo svg { width: 112%; margin: -8px 0 0 -6%; transform: rotate(-1.5deg); }
+.v-sai { background: var(--error-bg); color: var(--error-strong); }
+.v-sai .verdict-icon { color: var(--error-strong); }
+.fix { border-radius: 16px; background: var(--background); padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; }
+.fix .row { display: grid; grid-template-columns: 86px 1fr; gap: 8px; }
+.fix .row span:first-child { color: var(--muted); }
+.strike-num { text-decoration: line-through; color: var(--error-strong); } .fix-num { color: var(--success); font-weight: 700; }
+</style>
+</head>
+<body>
+<nav class="wf-bar" aria-label="Wireframe">
+  <div class="wf-group"><span>Phương án</span>
+    <span class="wf-set" data-wf-param="v">
+      <a data-value="a" title="A · Máy ảnh là trang chủ (khuyên dùng)" data-recommended>A</a><a data-value="b" title="B · Trang chủ có nút chụp, thanh tab">B</a><a data-value="d" title="D · A gọn chữ">D</a>
+    </span></div>
+  <a class="wf-switch" data-wf-toggle="mau" data-on="mau" data-off="xam" role="switch" href="#">Màu <i></i></a>
+  <details class="wf-menu">
+    <summary><span>Trạng thái:</span><b data-wf-current="tt"></b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div class="wf-popover" data-wf-param="tt"><a data-value="ok">Đọc được, giải ngay</a><a data-value="hoi">Chưa rõ đề hỏi gì</a><a data-value="mang">Mất mạng</a></div>
+  </details>
+</nav>
+<details class="wf-reason" data-wf-reason></details>
+<main id="wf-design"></main>
+
+<script>
+new MutationObserver(() => { if (document.querySelector("i[data-lucide]")) lucide.createIcons(); }).observe(document.body, { childList: true, subtree: true });
+const P = new URLSearchParams(location.search);
+const S = { v: P.get("v") || "a", mau: P.get("mau") || "xam", tt: P.get("tt") || "ok" };
+document.documentElement.dataset.mau = S.mau;
+const ico = (n) => `<i data-lucide="${n}"></i>`;
+
+/* ---------- Ảnh chụp đề (giả lập: giấy kẻ, chữ viết tay, hình vẽ tay) ---------- */
+const V = { A: [52, 300], B: [140, 236], C: [140, 362], D: [232, 300], E: [322, 300] };
+const EDGES = [["A","B",3],["A","C",5],["B","C",1],["B","D",4],["C","D",2],["C","E",4],["D","E",1]];
+function paper(extra = "") {
+  const lines = Array.from({ length: 16 }, (_, i) => `<line x1="0" x2="420" y1="${30 + i * 28}" y2="${30 + i * 28}" stroke="#b9c8dd" stroke-width="1"/>`).join("");
+  const wob = (a, b) => { const [x1, y1] = V[a], [x2, y2] = V[b]; const mx = (x1 + x2) / 2 + 3, my = (y1 + y2) / 2 - 3; return `M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}`; };
+  const edges = EDGES.map(([a, b, w]) => { const [x1, y1] = V[a], [x2, y2] = V[b]; const nx = -(y2 - y1), ny = x2 - x1, l = Math.hypot(nx, ny);
+    return `<path d="${wob(a, b)}" stroke="#20325f" stroke-width="2.2" fill="none"/><text x="${(x1 + x2) / 2 + nx / l * 13}" y="${(y1 + y2) / 2 + ny / l * 13 + 6}" font-size="21" fill="#20325f" text-anchor="middle">${w}</text>`; }).join("");
+  const verts = Object.entries(V).map(([k, [x, y]]) => `<circle cx="${x}" cy="${y}" r="15" fill="#fbf9f3" stroke="#20325f" stroke-width="2.2"/><text x="${x}" y="${y + 7}" font-size="22" fill="#20325f" text-anchor="middle">${k}</text>`).join("");
+  return `<svg viewBox="0 0 420 470" xmlns="http://www.w3.org/2000/svg" aria-label="Ảnh đề bài vừa chụp" role="img" style="font-family:'Patrick Hand',cursive">
+    <defs><linearGradient id="lit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset=".7" stop-color="#f1ece0"/><stop offset="1" stop-color="#d9d2c3"/></linearGradient></defs>
+    <rect width="420" height="470" fill="url(#lit)"/>${lines}<line x1="34" x2="34" y1="0" y2="470" stroke="#e7a3a3" stroke-width="1.2"/>
+    <text x="44" y="52" font-size="22" fill="#20325f">Bài 3. Cho đồ thị có trọng số như hình.</text>
+    <text x="44" y="80" font-size="22" fill="#20325f">Dùng thuật toán Dijkstra tìm đường đi</text>
+    <text x="44" y="108" font-size="22" fill="#20325f">ngắn nhất từ A đến E.</text>
+    <g transform="translate(14,-58)">${edges}${verts}${extra}</g></svg>`;
+}
+function traceOverlay() {
+  const pts = ["A","B","C","D","E"].map((k) => V[k]); const cut = (a, b) => { const [x1, y1] = V[a], [x2, y2] = V[b], l = Math.hypot(x2 - x1, y2 - y1), r = 20 / l; return [x1 + (x2 - x1) * r, y1 + (y2 - y1) * r, x2 - (x2 - x1) * r, y2 - (y2 - y1) * r]; };
+  return `<g class="trace">${["AB","BC","CD","DE"].map((e) => { const [x1, y1, x2, y2] = cut(e[0], e[1]); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }).join("")}
+    ${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="20"/>`).join("")}</g>`;
+}
+
+/* ---------- Đồ thị vẽ lại (component GraphPreview / graph-svg) ---------- */
+function graphSvg(withPath = true) {
+  const s = 0.92, ox = -18, oy = -200, P2 = (k) => [V[k][0] * s + ox, V[k][1] * s + oy];
+  const on = new Set(withPath ? ["AB","BC","CD","DE"] : []);
+  const edges = EDGES.map(([a, b, w]) => { const [x1, y1] = P2(a), [x2, y2] = P2(b); const hit = on.has(a + b);
+    const nx = -(y2 - y1), ny = x2 - x1, l = Math.hypot(nx, ny) * (a + b === "DE" ? -1 : 1);
+    return `<line class="${hit ? "hl" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><text class="w${hit ? " on" : ""}" x="${(x1 + x2) / 2 + nx / l * 12}" y="${(y1 + y2) / 2 + ny / l * 12}">${w}</text>`; }).join("");
+  const verts = Object.keys(V).map((k) => { const [x, y] = P2(k); const hit = withPath; return `<circle class="${hit ? "on" : ""}" cx="${x}" cy="${y}" r="16"/><text class="${hit ? "on" : ""}" x="${x}" y="${y}">${k}</text>`; }).join("");
+  return `<svg class="graph-svg" viewBox="10 0 300 160" role="img" aria-label="Đồ thị, đường A B C D E được tô">${edges}${verts}</svg>`;
+}
+
+/* ---------- Ảnh bài làm của học sinh ---------- */
+function workPhoto() {
+  const L = ["Đặt nhãn A = 0", "Từ A: B = 3 ; C = 5", "Chọn B: C = 5 ; D = 7", "Chọn C: D = 7 ; E = 9", "Chọn D: E = 8", "Vậy đường ngắn nhất A-B-D-E dài 8"];
+  const lines = Array.from({ length: 14 }, (_, i) => `<line x1="0" x2="420" y1="${40 + i * 30}" y2="${40 + i * 30}" stroke="#b9c8dd"/>`).join("");
+  const txt = L.map((t, i) => `<text x="46" y="${66 + i * 30}" font-size="22" fill="#1d3f8f">${t}</text>`).join("");
+  return `<svg viewBox="0 0 420 300" role="img" aria-label="Ảnh bài làm" style="font-family:'Patrick Hand',cursive">
+   <defs><linearGradient id="lit2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#e6e0d2"/></linearGradient></defs>
+   <rect width="420" height="300" fill="url(#lit2)"/>${lines}<line x1="34" x2="34" y1="0" y2="300" stroke="#e7a3a3"/>${txt}
+   <rect x="38" y="104" width="230" height="34" rx="9" fill="rgb(251 44 54 / .08)" stroke="var(--error)" stroke-width="2.5"/>
+   <g transform="translate(276,108)"><rect width="84" height="24" rx="12" fill="var(--error-strong)"/><text x="42" y="16.5" font-family="Be Vietnam Pro, sans-serif" font-size="12" font-weight="600" fill="#fff" text-anchor="middle">Sai ở đây</text></g></svg>`;
+}
+
+const statusBar = `<div class="status"><span>9:41</span><span>${ico("signal")}${ico(S.tt === "mang" ? "wifi-off" : "wifi")}${ico("battery-full")}</span></div>`;
+const steps = [
+  ["Gán nhãn A = 0, các đỉnh còn lại = ∞.", ""],
+  ["Chọn A. Cập nhật B = 3, C = 5.", ""],
+  ["Chọn B (nhãn 3). C = min(5, 3 + 1) = 4, D = 3 + 4 = 7.", "Đi qua B tới C rẻ hơn đi thẳng."],
+  ["Chọn C (nhãn 4). D = min(7, 4 + 2) = 6, E = 4 + 4 = 8.", ""],
+  ["Chọn D (nhãn 6). E = min(8, 6 + 1) = 7.", ""],
+  ["Chọn E (nhãn 7). Truy ngược E ← D ← C ← B ← A.", ""],
+];
+const understood = `<div class="understood" data-wf-block="5">${ico("scan-text")}<div class="grow"><b>Máy hiểu:</b> Dijkstra · từ A đến E · 5 đỉnh, 7 cạnh</div><button class="edit">${ico("pencil")}Sửa</button></div>`;
+const answer = `<div class="answer" data-wf-block="6"><span class="answer-label">Đáp án</span><span class="answer-q">Đường đi ngắn nhất từ A đến E</span>
+  <span class="answer-main math">A → B → C → D → E</span><span class="answer-sub">Độ dài <b class="math">7</b></span></div>`;
+const graphCard = `<div class="graph-card" data-wf-block="7">${graphSvg()}</div>`;
+const stepList = (open = 2) => `<section data-wf-block="8"><div class="sec-head" style="margin-bottom:4px"><h3>Các bước giải</h3><span>6 bước</span></div>
+  ${steps.map(([t, n], i) => `<div class="step-row${i === open ? " open" : ""}"><span class="step-dot">${i + 1}</span><div class="step-text math">${t}${i === open && n ? `<small>${n}</small>` : ""}</div>${ico(i === open ? "chevron-up" : "chevron-down")}</div>`).join("")}</section>`;
+
+/* ================= MÀN 1 · CHỤP ================= */
+function camA() {
+  return `<div class="phone on-dark"><div class="cam">${statusBar}
+    <div class="cam-view"><div class="cam-photo">${paper()}</div><div class="cam-dim"></div><div class="frame"><i></i><i></i><i></i><i></i></div>
+      <div class="cam-top num-mid" data-wf-block="1"><button class="icon-btn" aria-label="Lịch sử">${ico("history")}</button><button class="icon-btn" aria-label="Cài đặt">${ico("settings")}</button></div>
+      <div class="cam-hint"><span>Đưa cả đề và hình vào khung</span></div>
+      <div class="cam-tools num-mid" data-wf-block="2">
+        <span class="cam-tool-label"><button class="icon-btn" aria-label="Chọn ảnh có sẵn">${ico("image")}</button>Ảnh có sẵn</span>
+        <button class="shutter" aria-label="Chụp đề"><span></span></button>
+        <span class="cam-tool-label"><button class="icon-btn" aria-label="Nhập đề bằng tay">${ico("keyboard")}</button>Gõ đề</span>
+      </div></div></div></div>`;
+}
+function homeB() {
+  return `<div class="phone"><div class="home-b">${statusBar}
+    <div class="brand-row"><svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 30 C 20 14, 28 14, 34 30" stroke="var(--primary)" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M14 30 L 34 30" stroke="var(--brand-amber)" stroke-width="3.2" stroke-linecap="round"/><circle cx="14" cy="30" r="7" fill="var(--primary)"/><circle cx="34" cy="30" r="7" fill="var(--surface)" stroke="var(--primary)" stroke-width="3.2"/><circle cx="34" cy="30" r="2.6" fill="var(--brand-amber)"/></svg><b>Math<span>Twin</span></b></div>
+    <div class="page-body">
+      <div class="snap-card" data-wf-block="1"><div class="frame"><i></i><i></i><i></i><i></i></div>
+        <svg class="ghost-graph" viewBox="30 160 320 230" aria-hidden="true">${EDGES.map(([a,b]) => `<line x1="${V[a][0]}" y1="${V[a][1]}" x2="${V[b][0]}" y2="${V[b][1]}" stroke="#fff" stroke-width="3"/>`).join("")}${Object.values(V).map(([x,y]) => `<circle cx="${x}" cy="${y}" r="13" fill="var(--camera)" stroke="#fff" stroke-width="3"/>`).join("")}</svg>
+        <div><h2>Chụp đề, có lời giải ngay</h2><p>Đồ thị, đường đi, Euler, Hamilton, Dijkstra…</p></div>
+        <div class="row"><button class="btn btn-snap">${ico("camera")}Chụp đề</button><button class="btn btn-glass" aria-label="Chọn ảnh có sẵn">${ico("image")}</button></div></div>
+      <div class="sec-head" data-wf-block="2"><h3>Gần đây</h3><a class="btn btn-ghost" href="#" style="height:32px">Xem tất cả</a></div>
+      <div class="recent">
+        <a href="#"><span class="mini">${ico("route")}</span><span class="t"><div>Đường đi ngắn nhất A → E</div><small>Hôm nay · Đáp án 7</small></span>${ico("chevron-right")}</a>
+        <a href="#"><span class="mini">${ico("circle-dashed")}</span><span class="t"><div>Chu trình Euler, đồ thị 6 đỉnh có hai đỉnh bậc lẻ C và F</div><small>Hôm qua · Chấm: SAI ở bước 2</small></span>${ico("chevron-right")}</a>
+      </div>
+      <a class="link-manual" href="#">${ico("keyboard")}Không chụp được? Gõ đề</a>
+    </div>
+    <nav class="bottom-nav"><a aria-current="page" href="#">${ico("house")}Trang chủ</a><a href="#">${ico("history")}Lịch sử</a><a href="#">${ico("settings")}Cài đặt</a></nav></div></div>`;
+}
+
+/* ================= MÀN 2 · ĐANG ĐỌC ================= */
+function readingA() {
+  if (S.tt === "mang") return `<div class="phone on-dark"><div class="cam">${statusBar}<div class="cam-view"><div class="cam-photo">${paper()}</div><div class="cam-dim" style="-webkit-mask:none;background:rgb(8 12 26 / .55)"></div></div>
+    <div class="sheet read-sheet" data-wf-block="3"><div class="sheet-handle"></div>
+      <div class="err-icon">${ico("wifi-off")}</div><h2>Chưa đọc được đề</h2>
+      <p class="lead">Máy cần mạng để đọc ảnh đề. Ảnh đã được giữ lại — có mạng là đọc tiếp, không phải chụp lại.</p>
+      <button class="btn btn-primary btn-block">${ico("rotate-cw")}Thử lại</button>
+      <button class="btn btn-outline btn-block">${ico("keyboard")}Gõ đề thay vì chờ</button></div></div></div>`;
+  return `<div class="phone on-dark"><div class="cam">${statusBar}
+    <div class="cam-view"><div class="cam-photo">${paper(traceOverlay())}</div><div class="cam-dim"></div><div class="frame"><i></i><i></i><i></i><i></i></div><div class="scan-line"></div>
+      <div class="cam-top"><button class="icon-btn" aria-label="Hủy">${ico("x")}</button><span></span></div></div>
+    <div class="sheet read-sheet" data-wf-block="3"><div class="sheet-handle"></div>
+      <div class="read-row"><span class="spinner">${ico("loader")}</span><div><h3>Đang đọc đề…</h3><p>Đã thấy 5 đỉnh, 7 cạnh · đang đọc câu hỏi</p></div></div>
+      <div class="read-steps" aria-label="Đọc ảnh, dựng đồ thị, giải"><i class="done"></i><i class="now"></i><i></i></div></div></div></div>`;
+}
+function readingB() {
+  const body = S.tt === "mang"
+    ? `<div class="err-icon">${ico("wifi-off")}</div><h2 style="margin:0;font-size:20px">Chưa đọc được đề</h2><p style="margin:0;color:var(--muted);font-size:14px;line-height:1.5">Máy cần mạng để đọc ảnh đề. Ảnh đã được giữ lại.</p>
+       <button class="btn btn-primary btn-block">${ico("rotate-cw")}Thử lại</button><button class="btn btn-outline btn-block">${ico("keyboard")}Gõ đề thay vì chờ</button>`
+    : `<div class="read-row"><span class="spinner">${ico("loader")}</span><div><h3>Đang đọc đề…</h3><p>Đã thấy 5 đỉnh, 7 cạnh</p></div></div>
+       <div class="read-steps"><i class="done"></i><i class="now"></i><i></i></div>
+       <div class="skeleton" style="height:118px;border-radius:20px"></div><div class="skeleton" style="height:180px;border-radius:20px"></div><div class="skeleton" style="height:18px;width:60%"></div><div class="skeleton" style="height:18px;width:80%"></div>`;
+  return `<div class="phone"><div class="page">${statusBar}<div class="page-top"><button class="icon-btn" aria-label="Quay lại">${ico("arrow-left")}</button><h1>Lời giải</h1></div>
+    <div class="page-body"><div class="thumb">${paper(S.tt === "mang" ? "" : traceOverlay())}</div><div style="display:flex;flex-direction:column;gap:14px" data-wf-block="3">${body}</div></div></div></div>`;
+}
+
+/* ================= MÀN 3 · LỜI GIẢI ================= */
+const askSheet = `<div class="sheet" style="top:170px" data-wf-block="4"><div class="sheet-handle"></div><div class="sheet-body">
+  <div><h2>Đề này hỏi gì?</h2><p class="lead" style="margin-top:4px">Máy đọc được đồ thị nhưng chưa chắc câu hỏi. Chọn một, máy giải ngay.</p></div>
+  <div class="choice">
+    <button aria-pressed="true">${ico("route")}Đường đi ngắn nhất</button><button>${ico("circle-dashed")}Chu trình Euler</button>
+    <button>${ico("waypoints")}Chu trình Hamilton</button><button>${ico("hash")}Bậc của đỉnh</button>
+    <button>${ico("plane")}Người du lịch</button><button>${ico("mail")}Người đưa thư</button>
+    <button>${ico("git-fork")}Liên thông</button><button>${ico("spline")}Đếm đỉnh, cạnh</button></div>
+  <div class="note">${ico("info")}<span>Máy đọc được dòng: “…tìm đường đi ngắn nhất từ A đến E” nhưng chữ bị mờ.</span></div></div>
+  <div class="sticky-actions"><button class="btn btn-primary btn-block">Giải</button></div></div>`;
+const manualSheet = (top) => `<div class="sheet" style="top:${top}px" data-wf-block="4"><div class="sheet-handle"></div><div class="sheet-body">
+  <div><h2>Gõ đề</h2><p class="lead" style="margin-top:4px">Nhìn ảnh phía trên, gõ mỗi cạnh một cụm.</p></div>
+  <label><span class="field-label">Các cạnh</span><textarea class="edge-input" spellcheck="false">AB 3, AC 5, BC 1, BD 4, CD 2, CE 4, DE 1</textarea></label>
+  <div><span class="field-label">Đề hỏi</span><div class="chips"><button class="chip" aria-pressed="true">Đường ngắn nhất</button><button class="chip">Euler</button><button class="chip">Hamilton</button><button class="chip">Bậc</button><button class="chip">Thêm…</button></div></div>
+  <div><span class="field-label">Từ — đến</span><div class="chips"><button class="chip" aria-pressed="true">A</button><span style="align-self:center;color:var(--muted)">→</span><button class="chip" aria-pressed="true">E</button></div></div></div>
+  <div class="sticky-actions"><button class="btn btn-primary btn-block">Giải</button></div></div>`;
+
+function solutionA(compact) {
+  if (S.tt === "hoi") return `<div class="phone"><div class="photo-strip">${paper()}<div class="scrim"></div></div>${statusBar.replace('class="status"', 'class="status" style="color:#fff"')}${askSheet}</div>`;
+  if (S.tt === "mang") return `<div class="phone"><div class="photo-strip">${paper()}<div class="scrim"></div></div>${statusBar.replace('class="status"', 'class="status" style="color:#fff"')}${manualSheet(150)}</div>`;
+  const body = compact
+    ? `${understood}${answer}${graphCard}<button class="btn btn-outline btn-block" data-wf-block="8">${ico("list-ordered")}Xem 6 bước giải</button>`
+    : `${understood}${answer}${graphCard}${stepList()}`;
+  return `<div class="phone"><div class="photo-strip">${paper()}<div class="scrim"></div></div>${statusBar.replace('class="status"', 'class="status" style="color:#fff"')}
+    <div class="cam-top" style="top:44px"><button class="icon-btn" style="color:#fff;background:rgb(0 0 0 / .35);border-radius:999px" aria-label="Chụp đề mới">${ico("x")}</button><span></span></div>
+    <div class="sheet" style="top:150px" data-wf-block="4"><div class="sheet-handle"></div><div class="sheet-body">${body}</div>
+      <div class="sticky-actions"><button class="btn btn-outline" style="flex:0 0 48px;padding:0" aria-label="Chụp đề mới">${ico("camera")}</button><button class="btn btn-primary btn-block">${ico("clipboard-check")}Chấm bài làm của em</button></div></div></div>`;
+}
+function solutionB() {
+  if (S.tt === "hoi" || S.tt === "mang") return `<div class="phone"><div class="page">${statusBar}<div class="page-top"><button class="icon-btn" aria-label="Quay lại">${ico("arrow-left")}</button><h1>${S.tt === "hoi" ? "Lời giải" : "Gõ đề"}</h1></div>
+    <div class="page-body"><div class="thumb">${paper()}<span class="zoom">${ico("zoom-in")}Phóng to</span></div></div>${S.tt === "hoi" ? askSheet.replace('top:170px', 'top:300px') : manualSheet(300)}</div></div>`;
+  return `<div class="phone"><div class="page">${statusBar}
+    <div class="page-top"><button class="icon-btn" aria-label="Quay lại">${ico("arrow-left")}</button><h1>Lời giải</h1><button class="icon-btn" aria-label="Chia sẻ">${ico("share-2")}</button></div>
+    <div class="page-body" style="padding-bottom:110px"><div class="thumb" data-wf-block="4">${paper()}<span class="zoom">${ico("zoom-in")}Phóng to</span></div>${understood}${answer}${graphCard}${stepList()}</div>
+    <div class="pill-actions"><button class="btn btn-outline">${ico("pencil")}Sửa đề</button><button class="btn btn-primary">${ico("clipboard-check")}Chấm bài làm</button></div></div></div>`;
+}
+
+/* ================= MÀN 4 · CHẤM BÀI ================= */
+function gradeBody() {
+  return `<div class="verdict v-sai" data-wf-block="9"><span class="verdict-icon">${ico("x")}</span><div><h2>SAI ở bước 3</h2><p>Các bước 1–2 đúng. Từ bước 3, nhãn của C không được cập nhật.</p></div></div>
+   <div class="fix" data-wf-block="10"><div class="row"><span>Em viết</span><span class="math">Chọn B: C = <span class="strike-num">5</span></span></div>
+     <div class="row"><span>Vì sao sai</span><span class="math">Đi A → B → C: 3 + 1 = 4, nhỏ hơn 5.</span></div>
+     <div class="row"><span>Bước đúng</span><span class="math">C = min(5, 3 + 1) = <span class="fix-num">4</span></span></div></div>
+   <div class="step-list"><div class="step step-ok"><span class="step-dot">${ico("check")}</span><span class="step-text">Đặt nhãn A = 0</span></div>
+     <div class="step step-ok"><span class="step-dot">${ico("check")}</span><span class="step-text math">Từ A: B = 3, C = 5</span></div>
+     <div class="step step-bad"><span class="step-dot">3</span><span class="step-text math">Chọn B: C = 5, D = 7</span></div>
+     <div class="step step-later"><span class="step-dot">4</span><span class="step-text math">Chọn C: D = 7, E = 9</span></div></div>`;
+}
+function gradeA() {
+  return `<div class="phone"><div class="work-photo">${workPhoto()}</div>${statusBar.replace('class="status"', 'class="status" style="color:#fff"')}
+    <div class="sheet" style="top:250px"><div class="sheet-handle"></div><div class="sheet-body">${gradeBody()}</div>
+    <div class="sticky-actions"><button class="btn btn-outline" style="flex:0 0 48px;padding:0" aria-label="Chụp lại">${ico("camera")}</button><button class="btn btn-primary btn-block">Xem lời giải đúng</button></div></div></div>`;
+}
+function gradeB() {
+  return `<div class="phone"><div class="page">${statusBar}<div class="page-top"><button class="icon-btn" aria-label="Quay lại">${ico("arrow-left")}</button><h1>Kết quả chấm</h1></div>
+    <div class="page-body" style="padding-bottom:110px"><div class="thumb" style="height:180px">${workPhoto().replace('viewBox="0 0 420 300"', 'viewBox="0 40 420 200"')}</div>${gradeBody()}</div>
+    <div class="pill-actions"><button class="btn btn-outline">${ico("camera")}Chụp lại</button><button class="btn btn-primary">Lời giải đúng</button></div></div></div>`;
+}
+
+/* ---------- Khung lý do ---------- */
+const R = {
+  a: { name: "A · Máy ảnh là trang chủ", tag: true, why: "Việc chính là chụp đề rồi đọc đáp án: mở app là ngắm, chụp là ra lời giải trên tấm trượt, không qua màn nào khác.",
+    uu: ["Một chạm từ lúc mở app tới lời giải", "Ảnh đề luôn nằm sau tấm trượt, nhìn là biết máy đọc đúng chưa", "Gõ đề chỉ là nút bàn phím nhỏ cạnh nút chụp"],
+    nhuoc: ["Cần plugin máy ảnh trong app (khung ngắm trực tiếp), thêm việc native", "Lịch sử, Cài đặt chỉ còn là icon góc trên"],
+    hop: "App dùng chủ yếu để chụp-giải, ít khi xem lại lịch sử.",
+    tips: ["Đáp án to hơn nữa", "Bỏ dòng “Máy hiểu”", "Máy ảnh nền đen thay vì xanh mực", "Thêm nút chụp nhiều trang"] },
+  b: { name: "B · Trang chủ có nút chụp, thanh tab", tag: false, why: "Trang chủ là một khối mực lớn với nút Chụp đề; bấm mở camera hệ thống, lời giải là trang trắng đầy đủ.",
+    uu: ["Không cần plugin máy ảnh, dùng camera hệ thống như hiện nay", "Lịch sử thấy ngay ở trang chủ", "Lời giải là trang thường, cuộn đọc dài dễ"],
+    nhuoc: ["Thêm một chạm và một lần chuyển sang camera hệ thống (nút ✓ của Android)", "Ảnh đề thu nhỏ, ít cảm giác “chụp là ra”"],
+    hop: "Muốn làm nhanh, ít rủi ro native, chấp nhận thêm một chạm.",
+    tips: ["Khối chụp thấp hơn để thấy nhiều lịch sử", "Bỏ thanh tab, Lịch sử vào icon góc", "Đáp án to hơn nữa"] },
+  d: { name: "D · A gọn chữ", tag: false, why: "Như A nhưng tấm trượt chỉ có đáp án và hình; các bước nằm sau nút “Xem 6 bước giải”.",
+    uu: ["Thoáng nhất: đáp án và hình chiếm cả tấm", "Hợp với học sinh chỉ muốn so đáp số"],
+    nhuoc: ["Thêm một chạm để xem các bước — mà các bước là thứ MathTwin mạnh nhất"],
+    hop: "Phần lớn lượt dùng chỉ để so đáp án.",
+    tips: ["Hiện bước đầu tiên, giấu phần còn lại", "Đáp án to hơn nữa"] },
+};
+function reason() {
+  const r = R[S.v]; const tip = (t) => `<button type="button" data-copy="${t}">${t}<svg data-icon="chep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg data-icon="da-chep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></button>`;
+  return `<summary><span class="wf-reason-name">${r.name}</span>${r.tag ? '<span class="wf-reason-tag">Khuyên dùng</span>' : ""}<span class="wf-reason-why">${r.why}</span>
+    <span class="wf-reason-toggle"><span>Ưu, nhược</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+    <div class="wf-reason-body"><div class="wf-reason-cols"><section><h3><i data-tone="uu"></i>Ưu</h3><ul>${r.uu.map((x) => `<li>${x}</li>`).join("")}</ul></section>
+    <section><h3><i data-tone="nhuoc"></i>Nhược</h3><ul>${r.nhuoc.map((x) => `<li>${x}</li>`).join("")}</ul></section><section><h3><i></i>Hợp khi</h3><p>${r.hop}</p></section></div>
+    <div class="wf-reason-tips"><h3>Gợi ý góp ý</h3>${r.tips.map(tip).join("")}</div></div>`;
+}
+
+function render() {
+  const A = S.v !== "b", compact = S.v === "d";
+  const caps = S.tt === "mang" ? ["Chụp đề", "Mất mạng: giữ ảnh, hỏi thử lại", "Phương án cuối: gõ đề cạnh ảnh"]
+    : S.tt === "hoi" ? ["Chụp đề", "Đang đọc — vẽ đồ thị lên ảnh", "Chưa rõ đề hỏi gì: hỏi một câu"]
+    : ["Chụp đề", "Đang đọc — vẽ đồ thị lên ảnh", "Lời giải hiện ngay", "Chụp bài làm → kết quả chấm"];
+  const screens = [A ? camA() : homeB(), A ? readingA() : readingB(), A ? solutionA(compact) : solutionB()];
+  if (S.tt === "ok") screens.push(A ? gradeA() : gradeB());
+  document.getElementById("wf-design").innerHTML = screens.map((s, i) => `<div class="flow"><div class="flow-cap"><b>${i + 1}</b>${caps[i]}</div>${s}</div>`).join("");
+  document.querySelector("[data-wf-reason]").innerHTML = reason();
+}
+
+/* ---------- Thanh công cụ: link giữ các tham số khác ---------- */
+function link(k, v) { const q = new URLSearchParams(location.search); q.set(k, v); return "?" + q.toString(); }
+document.querySelectorAll("[data-wf-param]").forEach((set) => set.querySelectorAll("a").forEach((a) => {
+  const k = set.dataset.wfParam; a.href = link(k, a.dataset.value); if (S[k] === a.dataset.value) a.setAttribute("aria-current", "page"); }));
+document.querySelectorAll("[data-wf-current]").forEach((b) => { const a = document.querySelector(`[data-wf-param="${b.dataset.wfCurrent}"] a[aria-current]`); b.textContent = a ? a.textContent : ""; });
+const sw = document.querySelector("[data-wf-toggle]"); sw.setAttribute("aria-checked", S.mau === "mau"); sw.href = link("mau", S.mau === "mau" ? "xam" : "mau");
+const menu = document.querySelector(".wf-menu"); menu.addEventListener("toggle", () => { if (!menu.open) return; const r = menu.querySelector("summary").getBoundingClientRect(); const pop = menu.querySelector(".wf-popover"); pop.style.left = r.left + "px"; pop.style.top = r.bottom + 4 + "px"; });
+document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false;
+  const b = e.target.closest("[data-copy]"); if (b) { navigator.clipboard?.writeText(b.dataset.copy); b.setAttribute("data-copied", ""); setTimeout(() => b.removeAttribute("data-copied"), 1500); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu.open = false; });
+document.addEventListener("click", (e) => { const c = e.target.closest(".choice button, .chips .chip"); if (!c) return; const g = c.parentElement; if (g.classList.contains("choice")) g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === c)); });
+render();
+</script>
+</body>
+</html>

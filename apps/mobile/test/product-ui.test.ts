@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App.js';
+import { cameraVi } from '../src/camera.vi.js';
 import { HomeScreen } from '../src/HomeScreen.js';
 import { ConfirmScreen } from '../src/ConfirmScreen.js';
 import { ResultScreen } from '../src/ResultScreen.js';
@@ -90,15 +91,17 @@ describe('Nội dung và các điểm nối', () => {
   });
   it('mở app vào Trang chủ, chưa mount màn Đo', () => {
     const html = renderToStaticMarkup(createElement(App));
-    expect(html).toContain(m.heroTitle); expect(html).not.toContain('benchmark-screen');
-    expect(html).toContain('aria-current="page"');
+    expect(html).toContain(cameraVi.hint); expect(html).not.toContain('benchmark-screen');
+    expect(html).not.toContain('bottom-nav');
   });
 });
 
 describe('Nhận diện và tài nguyên offline', () => {
   it('token và CSS component chép nguyên khối wireframe, bỏ khung và nấc xám', () => {
     const css = read('docs/design/wireframe.html').split('<style>')[1]!.split('</style>')[0]!;
-    expect(read('apps/mobile/src/tokens.css').trim()).toBe(css.match(/:root \{[\s\S]*?\n\}/)![0]);
+    const tokens = read('apps/mobile/src/tokens.css');
+    expect(tokens).toContain('  --camera: #0d1326;');
+    expect(tokens.replace('  --camera: #0d1326;\n', '').trim()).toBe(css.match(/:root \{[\s\S]*?\n\}/)![0]);
     const expected = css.slice(css.indexOf('* { box-sizing'), css.indexOf('/* ===== THANH WIREFRAME'))
       .replace(/\.phone \{[\s\S]*?\}\nbody\[data-frame\] \.phone \{[\s\S]*?\}\n\.status-bar \{[\s\S]*?\}\n/, '');
     expect(read('apps/mobile/src/ui.css')).toBe(expected);

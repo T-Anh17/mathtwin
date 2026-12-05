@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { BenchmarkScreen } from './BenchmarkScreen.js';
-import { HomeScreen } from './HomeScreen.js';
+import { CameraScreen } from './CameraScreen.js';
+import type { CameraProps } from './CameraScreen.js';
 import { HistoryScreen, SettingsScreen } from './SecondaryScreens.js';
 import { SessionScreen } from './SessionScreen.js';
 import { Topbar } from './product-ui.js';
@@ -20,7 +21,6 @@ import type { SessionStore, PhotoStore, StorageUsage } from './flow/store.js';
 import type { Readers } from './flow/reading.js';
 import { nativeProblemReaders } from './problem-readers.js';
 import { previewReaders } from './preview-readers.js';
-import { problemVi } from './problem.vi.js';
 import type { HistoryItem, ReaderStatus, Tab } from './product-types.js';
 import manifest from '../../../tools/models/manifest.json';
 import { preferredHandwritingModel } from './handwriting-model.js';
@@ -100,7 +100,7 @@ export function App({ sessionStore, photoStore, readers: injectedReaders, online
     const next = { ...newSession(), specSource: 'manual' as const };
     await store.put(next); openNew(next);
   });
-  const startPhotos = (loaders: (() => Promise<string>)[]) => void run(async () => {
+  const startPhotos: CameraProps['onPhotos'] = (loaders, method) => void run(async () => {
     setPhotoError('');
     const refs: PhotoRef[] = [];
     try {
@@ -113,6 +113,7 @@ export function App({ sessionStore, photoStore, readers: injectedReaders, online
     if (!refs.length) return;
     await onlineAccess.load();
     let next = runSessionEvent({ ...newSession(), quickPhoto: true }, { type: 'problem_photos', photos: refs });
+    if (method) next.capture = { width: refs[0]!.width, height: refs[0]!.height, method: typeof method === 'function' ? method() : method };
     if (readers.onlineProblem?.()) next = runSessionEvent(next, { type: 'problem_read_request' });
     try { await store.put(next); }
     catch (error) { await Promise.all(refs.map((photo) => photos.remove(photo.id))); throw error; }
@@ -139,16 +140,10 @@ export function App({ sessionStore, photoStore, readers: injectedReaders, online
     await refresh();
   });
   const navigate = (tab: Tab) => { setResumeFromSettings(false); setPage(tab); };
-  const actions = {
-    onManualInput: startManual,
-    onCancel: () => setPage('home'),
-  };
-  return <div className="product-app" aria-busy={busy}>
-    {preview && page === 'home' && <p className="banner" role="status">{problemVi.preview}</p>}
-    {page === 'home' && photoError && <p className="banner banner-error" role="alert">{photoError}</p>}
+  return <div className={`product-app${page === 'home' ? ' camera-app' : ''}`} aria-busy={busy}>
     {error && <div className="card" role="alert">{sessionVi.storageError}<button className="btn btn-outline" disabled={busy} onClick={() => void run(refresh)}>{sessionVi.retry}</button></div>}
-    {page === 'home' && <HomeScreen state={history.length ? 'du-lieu' : 'rong'} history={history}
-      actions={actions} onPhotos={startPhotos} busy={busy} onNavigate={navigate} onOpenHistory={openHistory} onRemove={remove}/>}
+    {page === 'home' && <CameraScreen preview={preview} busy={busy} error={photoError}
+      onManualInput={startManual} onPhotos={startPhotos} onNavigate={navigate}/>}
     {page === 'history' && <HistoryScreen history={history} onNavigate={setPage} onOpenHistory={openHistory} onRemove={remove}/>}
     {page === 'settings' && <SettingsScreen onNavigate={navigate} onBenchmark={() => setPage('benchmark')} onDemo={() => setPage('demo')} busy={busy}
       onlineAccess={onlineAccess} preview={preview}

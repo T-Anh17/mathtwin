@@ -1,0 +1,29 @@
+.product-app.camera-app { padding: 0; background: var(--camera); }
+.cam { position: relative; min-height: 100dvh; flex: 1; background: var(--camera); color: #fff; display: flex; flex-direction: column; }
+.cam-view { position: relative; flex: 1; overflow: hidden; }
+.cam-photo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.cam-photo video, .cam-photo img { width: 100%; height: 100%; object-fit: cover; }
+.cam-photo [hidden] { display: none; }
+.cam-dim { position: absolute; inset: 0; background: rgb(8 12 26 / .58); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) top/100% 22% no-repeat, linear-gradient(#000 0 0) bottom/100% 30% no-repeat, linear-gradient(#000 0 0) left/6% 100% no-repeat, linear-gradient(#000 0 0) right/6% 100% no-repeat;
+  mask: linear-gradient(#000 0 0) top/100% 22% no-repeat, linear-gradient(#000 0 0) bottom/100% 30% no-repeat, linear-gradient(#000 0 0) left/6% 100% no-repeat, linear-gradient(#000 0 0) right/6% 100% no-repeat; }
+.frame { position: absolute; left: 6%; right: 6%; top: 22%; bottom: 30%; border-radius: 18px; pointer-events: none; }
+.frame i { position: absolute; width: 34px; height: 34px; border: 4px solid var(--brand-amber); }
+.frame i:nth-child(1) { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 18px; }
+.frame i:nth-child(2) { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 18px; }
+.frame i:nth-child(3) { left: -2px; bottom: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 18px; }
+.frame i:nth-child(4) { right: -2px; bottom: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 18px; }
+.cam-top { position: absolute; z-index: 5; top: max(44px, calc(env(safe-area-inset-top) + 12px)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; }
+.cam-top .icon-btn, .cam-tools .icon-btn { color: #fff; background: rgb(255 255 255 / .12); border-radius: 999px; }
+.cam-hint { position: absolute; z-index: 5; left: 0; right: 0; top: calc(22% - 44px); text-align: center; font-size: 14px; font-weight: 500; }
+.cam-hint span { display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgb(0 0 0 / .45); }
+.cam-tools { position: absolute; z-index: 5; left: 0; right: 0; bottom: max(36px, calc(env(safe-area-inset-bottom) + 16px)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 36px; }
+.cam-tools > :first-child { justify-self: start; } .cam-tools > :last-child { justify-self: end; }
+.cam-tools .icon-btn { width: 52px; height: 52px; } .cam-tools .icon-btn svg { width: 24px; height: 24px; }
+.cam-tool-label { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; color: rgb(255 255 255 / .8); }
+.shutter { width: 80px; height: 80px; border-radius: 50%; border: 4px solid #fff; background: transparent; padding: 5px; cursor: pointer; }
+.shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; }
+.cam button:disabled { opacity: .5; }
+.cam button:focus-visible { outline-color: #fff; }
+.cam-preview { font-size: 12px; border-radius: 999px; padding: 6px 12px; background: rgb(0 0 0 / .6); }
+.cam-notice { position: absolute; left: 6%; right: 6%; bottom: 20%; text-align: center; font-size: 14px; border-radius: 14px; padding: 12px; background: rgb(0 0 0 / .6); }

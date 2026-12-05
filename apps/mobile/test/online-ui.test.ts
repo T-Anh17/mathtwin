@@ -43,7 +43,7 @@ import { OnlineSettings } from '../src/OnlineSettings.js';
 import { ReaderNotice } from '../src/ReaderNotice.js';
 import { ProblemFlowScreen } from '../src/ProblemFlowScreen.js';
 import { ProblemEntryScreen } from '../src/ProblemEntryScreen.js';
-import { HomeScreen } from '../src/HomeScreen.js';
+import { CameraScreen } from '../src/CameraScreen.js';
 import { SessionScreen } from '../src/SessionScreen.js';
 import { onlineVi as m } from '../src/online.vi.js';
 import { OnlineAccess, memoryOnlineStore } from '../src/online-access.js';
@@ -120,7 +120,7 @@ it('auto-starts online problem reading from Home and follows online/offline brow
   vi.stubGlobal('window', { addEventListener: (name: string, fn: () => void) => events.set(name, fn), removeEventListener: (name: string) => events.delete(name) });
   const render = () => screen(() => App({ sessionStore: storage.sessions, photoStore: storage.photos, onlineAccess: access }));
   const tree = render(); runEffects();
-  propsOf(tree, HomeScreen).onPhotos([async () => 'data:image/png;base64,AQID']);
+  propsOf(tree, CameraScreen).onPhotos([async () => 'data:image/png;base64,AQID']);
   await vi.waitFor(async () => expect(await storage.sessions.list()).toHaveLength(1));
   expect(propsOf(render(), SessionScreen).session.stage).toBe('problem_reading');
   expect(request).not.toHaveBeenCalled(); // The reading screen owns the eventual request, never Home.

@@ -1,0 +1,7 @@
+export const cameraVi = {
+  title: 'Máy ảnh', hint: 'Đưa cả đề và hình vào khung', capture: 'Chụp đề',
+  upload: 'Ảnh có sẵn', manual: 'Gõ đề', preview: 'Bản xem thử',
+  history: 'Lịch sử', settings: 'Cài đặt', torch: 'Đèn chiếu sáng',
+  fallback: 'Chạm nút chụp để mở máy ảnh hệ thống.',
+  starting: 'Đang mở máy ảnh…', photo: 'Ảnh đề mẫu',
+};

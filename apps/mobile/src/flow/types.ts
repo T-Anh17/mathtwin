@@ -7,6 +7,7 @@ import type { WorkPageRead } from './work-reading.js';
 export type Stage = 'problem_capture' | 'problem_reading' | 'problem_confirm' | 'solution'
   | 'work_capture' | 'work_reading' | 'work_review' | 'result';
 export interface PhotoRef { id: string; width: number; height: number; page: number }
+export type CaptureMethod = 'image-capture' | 'video-frame' | 'system' | 'preview' | 'upload';
 export type ProblemDestination = 'work' | 'same_photo';
 /** Fractional editor/draft coordinates, separate from the mathematical spec. */
 export interface GraphLayout { vertices: { id: string; x: number; y: number }[]; aspect: number }
@@ -14,6 +15,7 @@ export interface Session {
   id: string; createdAt: string; stage: Stage;
   problemPhotos: PhotoRef[]; problemRead?: ReadOutcome;
   quickPhoto?: true;
+  capture?: { width: number; height: number; method: CaptureMethod };
   spec?: ProblemSpec; specConfirmed: boolean; specSource: 'photo' | 'manual';
   solution?: Solution;
   workPhotos: PhotoRef[]; workLines: WorkLine[]; workAnswers: WorkAnswer[]; workSource?: 'photo' | 'manual';

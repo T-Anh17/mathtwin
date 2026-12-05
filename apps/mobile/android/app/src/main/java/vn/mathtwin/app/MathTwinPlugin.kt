@@ -360,8 +360,8 @@ class MathTwinPlugin : Plugin() {
         if (!partial.renameTo(output)) { output.delete(); if (!partial.renameTo(output)) throw MobileFailure("native_error") }
         JSONObject().put("path", output.absolutePath)
     }
-    override fun handleOnPause() { activity.runOnUiThread { lifecycle.pause() } }
-    override fun handleOnResume() { activity.runOnUiThread { lifecycle.resume() } }
+    override fun handleOnPause() { activity.runOnUiThread { lifecycle.pause(); bridge.triggerDocumentJSEvent("pause") } }
+    override fun handleOnResume() { activity.runOnUiThread { lifecycle.resume(); bridge.triggerDocumentJSEvent("resume") } }
     override fun handleOnDestroy() {
         lifecycle.close(); cancellation.incrementAndGet(); store.cancel(); requests.values.forEach { it.cancel() }; server.stop()
         worker.shutdownNow(); controls.shutdownNow(); httpWorker.shutdownNow()
