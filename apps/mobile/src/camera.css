@@ -26,4 +26,7 @@
 .cam button:disabled { opacity: .5; }
 .cam button:focus-visible { outline-color: #fff; }
 .cam-preview { font-size: 12px; border-radius: 999px; padding: 6px 12px; background: rgb(0 0 0 / .6); }
+.cam-same-photo { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: 180px; background: var(--camera); color: #fff; }
+.cam[data-stage="work_capture"] .cam-notice { bottom: 230px; }
+.cam-notice .btn { margin-top: 8px; }
 .cam-notice { position: absolute; left: 6%; right: 6%; bottom: 20%; text-align: center; font-size: 14px; border-radius: 14px; padding: 12px; background: rgb(0 0 0 / .6); }

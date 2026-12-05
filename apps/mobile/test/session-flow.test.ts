@@ -9,6 +9,8 @@ import type { WorkLine } from '@mathtwin/work';
 import { createSession, sessionReducer as reduce } from '../src/flow/sessionReducer.js';
 import type { Session, SessionEvent, Stage } from '../src/flow/types.js';
 import { SessionScreen } from '../src/SessionScreen.js';
+import { solutionVi } from '../src/solution.vi.js';
+import { cameraVi } from '../src/camera.vi.js';
 import { sessionVi } from '../src/flow/messages.vi.js';
 import { problemVi } from '../src/problem.vi.js';
 import { workVi } from '../src/work.vi.js';
@@ -59,7 +61,7 @@ describe('4.1 session reducer', () => {
     if (next === 'work') {
       expect(work.stage).toBe('work_capture');
       const html = renderToStaticMarkup(createElement(SessionScreen, { session: work, busy: false, onEvent: () => {}, onBack: () => {} }));
-      expect(html).toContain(workVi.choose);
+      expect(html).toContain(cameraVi.upload);
       expect(html).not.toContain(`>${workVi.read}</button>`);
     } else {
       expect(work.stage).toBe('work_reading');
@@ -183,6 +185,8 @@ describe('4.1 routing and isolation', () => {
     const html = renderToStaticMarkup(createElement(SessionScreen, { session: stages()[stage], busy: false, onEvent: () => {}, onBack: () => {} }));
     expect(html).toContain(`data-stage="${stage}"`);
     if (stage === 'problem_confirm') expect(html).toContain(entryVi.title);
+    else if (stage === 'solution') expect(html).toContain(solutionVi.understood);
+    else if (stage === 'work_capture' && !stages()[stage].workPhotos.length) expect(html).toContain(cameraVi.workTitle);
     else if (stage !== 'problem_reading') expect(html).toContain(sessionVi.stages[stage]);
   });
   it('flow imports neither React, Capacitor nor platform adapters, directly or transitively through local files', () => {

@@ -4,4 +4,6 @@ export const cameraVi = {
   history: 'Lịch sử', settings: 'Cài đặt', torch: 'Đèn chiếu sáng',
   fallback: 'Chạm nút chụp để mở máy ảnh hệ thống.',
   starting: 'Đang mở máy ảnh…', photo: 'Ảnh đề mẫu',
+  workTitle: 'Chụp hoặc chọn ảnh bài làm', workHint: 'Chụp bài làm của em', workCapture: 'Chụp bài làm',
+  workManual: 'Gõ bài làm', samePhoto: 'Bài làm nằm trong ảnh đề', back: 'Quay lại',
 };

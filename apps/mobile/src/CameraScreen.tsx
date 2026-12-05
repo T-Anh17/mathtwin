@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { History, Image, Keyboard, Settings2, Zap } from 'lucide-react';
+import { History, Image, Keyboard, Settings2, X, Zap } from 'lucide-react';
 import { cameraVi as m } from './camera.vi.js';
 import { CameraPreview, blobDataUrl, watchCameraLifecycle } from './live-camera.js';
 import type { CameraState } from './live-camera.js';
@@ -7,15 +7,18 @@ import { fileDataUrl } from './capture.js';
 import type { CaptureMethod } from './flow/types.js';
 import type { Tab } from './product-types.js';
 import samplePhoto from './assets/de-bai.png';
+import workPhoto from './assets/bai-lam.png';
 import './camera.css';
 
 export interface CameraProps {
   preview: boolean; busy: boolean; error?: string;
   onPhotos: (loaders: (() => Promise<string>)[], method?: CaptureMethod | (() => CaptureMethod)) => void;
   onManualInput: () => void; onNavigate: (tab: Tab) => void;
+  workMode?: boolean; onBack?: () => void; onSamePhoto?: () => void;
+  notice?: React.ReactNode;
 }
 
-export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, onNavigate }: CameraProps) {
+export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, onNavigate, workMode = false, onBack, onSamePhoto, notice }: CameraProps) {
   const video = useRef<HTMLVideoElement>(null), files = useRef<HTMLInputElement>(null);
   const camera = useRef<CameraPreview | null>(null);
   const [state, setState] = useState<CameraState>('starting');
@@ -32,10 +35,11 @@ export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, on
     return () => { mounted = false; cleanup(); camera.current = null; };
   }, []);
   const sample = preview && state === 'fallback';
+  const sampleImage = workMode ? workPhoto : samplePhoto;
   const takePhoto = () => {
     if (sample) {
       onPhotos([async () => {
-        const response = await fetch(samplePhoto);
+        const response = await fetch(sampleImage);
         if (!response.ok) throw { code: 'image_invalid' };
         return blobDataUrl(await response.blob());
       }], 'preview');
@@ -48,33 +52,36 @@ export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, on
       }], () => method);
     }
   };
-  return <main className="cam" aria-label={m.title}>
+  return <main className="cam" aria-label={workMode ? m.workTitle : m.title} {...(workMode ? { 'data-stage': 'work_capture' } : {})}>
     <div className="cam-view">
       <div className="cam-photo">
         <video ref={video} autoPlay muted playsInline hidden={state !== 'live'} aria-label={m.title}/>
-        {sample && <img src={samplePhoto} alt={m.photo}/>}
+        {sample && <img src={sampleImage} alt={workMode ? m.workHint : m.photo}/>}
       </div>
       <div className="cam-dim" aria-hidden="true"/>
       <div className="frame" aria-hidden="true"><i/><i/><i/><i/></div>
       <div className="cam-top">
-        <button className="icon-btn" disabled={busy} aria-label={m.history} onClick={() => onNavigate('history')}><History aria-hidden="true"/></button>
+        {workMode ? <button className="icon-btn" disabled={busy} aria-label={m.back} onClick={onBack}><X aria-hidden="true"/></button>
+          : <button className="icon-btn" disabled={busy} aria-label={m.history} onClick={() => onNavigate('history')}><History aria-hidden="true"/></button>}
         {sample && <span className="cam-preview" role="status">{m.preview}</span>}
         {torchAvailable && <button className="icon-btn" disabled={busy} aria-label={m.torch} aria-pressed={torch} onClick={() => {
           void camera.current?.setTorch(!torch).then(() => setTorch(!torch)).catch(() => setTorchAvailable(false));
         }}><Zap aria-hidden="true"/></button>}
         <button className="icon-btn" disabled={busy} aria-label={m.settings} onClick={() => onNavigate('settings')}><Settings2 aria-hidden="true"/></button>
       </div>
-      <div className="cam-hint"><span>{m.hint}</span></div>
+      <div className="cam-hint"><span>{workMode ? m.workHint : m.hint}</span></div>
+      {workMode && onSamePhoto && <button className="chip cam-same-photo" disabled={busy} onClick={onSamePhoto}>{m.samePhoto}</button>}
       {error && <p className="cam-notice banner-error" role="alert">{error}</p>}
-      {!error && state !== 'live' && !sample && <p className="cam-notice" role="status">{state === 'starting' ? m.starting : m.fallback}</p>}
+      {!error && notice && <div className="cam-notice" role="status">{notice}</div>}
+      {!error && !notice && state !== 'live' && !sample && <p className="cam-notice" role="status">{state === 'starting' ? m.starting : m.fallback}</p>}
       <input ref={files} type="file" accept="image/jpeg,image/png" multiple hidden onChange={(event) => {
         const selected = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = '';
         if (selected.length) onPhotos(selected.map((file) => () => fileDataUrl(file)), 'upload');
       }}/>
       <div className="cam-tools">
         <span className="cam-tool-label"><button className="icon-btn" disabled={busy} aria-label={m.upload} onClick={() => files.current?.click()}><Image aria-hidden="true"/></button>{m.upload}</span>
-        <button className="shutter" disabled={busy || state === 'starting' || state === 'paused'} aria-label={m.capture} onClick={takePhoto}><span/></button>
-        <span className="cam-tool-label"><button className="icon-btn" disabled={busy} aria-label={m.manual} onClick={onManualInput}><Keyboard aria-hidden="true"/></button>{m.manual}</span>
+        <button className="shutter" disabled={busy || state === 'starting' || state === 'paused'} aria-label={workMode ? m.workCapture : m.capture} onClick={takePhoto}><span/></button>
+        <span className="cam-tool-label"><button className="icon-btn" disabled={busy} aria-label={workMode ? m.workManual : m.manual} onClick={onManualInput}><Keyboard aria-hidden="true"/></button>{workMode ? m.workManual : m.manual}</span>
       </div>
     </div>
   </main>;

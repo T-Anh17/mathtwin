@@ -96,7 +96,5 @@ export function ProblemEntryScreen({ outcome, initialSpec, initialLayout, photos
     {reason && <p role="status">{reason}</p>}{error && <p role="alert">{error}</p>}
   </div><Actions><div className="photo-confirm-actions">
     <button className="btn btn-primary btn-block" disabled={busy || !!reason} onClick={() => submit()}>{m.solve}</button>
-    {photos.length === 1 && <button className="btn btn-outline btn-block" disabled={busy || !!reason} onClick={() => submit('same_photo')}>{problemVi.gradeCombined}</button>}
-    {photos.length > 0 && <button className="btn btn-outline btn-block" disabled={busy || !!reason} onClick={() => submit('work')}>{problemVi.gradeSeparate}</button>}
   </div></Actions></div>;
 }

@@ -159,7 +159,7 @@ export function App({ sessionStore, photoStore, readers: injectedReaders, online
       onClear={async () => {
         await store.clear(); activeSession.current = null; setSession(null); await refresh(); setUsage(await store.usage());
       }}/>}
-    {page === 'session' && session && <SessionScreen key={session.id} session={session} resumed={resumed} busy={busy} onEvent={dispatch} onBack={() => setPage(returnPage)}
+    {page === 'session' && session && <SessionScreen key={session.id} session={session} resumed={resumed} busy={busy} onEvent={dispatch} onBack={() => setPage(session.stage === 'solution' ? 'home' : returnPage)}
       developerMode={developerMode}
       photoStore={photos} readers={readers} readerReady={preview || !!injectedReaders || (online.hasKey && online.enabled && online.consent)
         || (session.stage.startsWith('problem_') ? problemReady : reader.ready)} preview={preview}

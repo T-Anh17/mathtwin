@@ -25,12 +25,14 @@ export function SessionScreen({ session: s, busy, onEvent, onBack, resumed = fal
       if (event.type === 'manual_spec' || event.type === 'spec_confirmed') setEditingProblem(false);
     }} onBack={editingProblem ? () => setEditingProblem(false) : onBack} developerMode={developerMode} {...reading}/>
     : s.stage === 'solution' ? <SolutionScreen session={s} busy={busy} onBack={onBack} onEditProblem={() => setEditingProblem(true)}
+      onEvent={onEvent} {...(reading.photoStore ? { photoStore: reading.photoStore } : {})}
       onWork={(source) => { void Promise.resolve(onEvent({ type: 'work_capture', source })).catch(() => {}); }}/>
     : <WorkFlowScreen session={s} busy={busy} onEvent={onEvent} onBack={onBack} {...reading}/>;
-  return <>{resumed && <p className="banner" role="status">{settingsVi.resumed}</p>}
+  const fullscreen = !editingProblem && (s.stage === 'solution' || s.stage === 'work_capture' && !s.workPhotos.length && s.workSource !== 'manual');
+  return <>{resumed && <p className={`banner${fullscreen ? ' resumed-overlay' : ''}`} role="status">{settingsVi.resumed}</p>}
     {screen}
     {/* Work screens own their top bar; the problem edit entry sits below their content. */}
-    {!entering && !editingProblem && s.stage !== 'solution' && s.spec && <div className="content"><button className="btn btn-ghost btn-block" disabled={busy}
+    {!entering && !editingProblem && !fullscreen && s.stage !== 'solution' && s.spec && <div className="content"><button className="btn btn-ghost btn-block" disabled={busy}
       onClick={() => setEditingProblem(true)}>{entryVi.editProblem}</button></div>}
     {developerMode && !s.quickPhoto && <SessionTimings timings={s.timings}/>}</>;
 }

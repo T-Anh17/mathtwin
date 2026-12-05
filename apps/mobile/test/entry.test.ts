@@ -11,10 +11,10 @@ vi.mock('react', async (original) => {
   return { ...react,
     useState: <T,>(initial: T | (() => T)) => {
       if (!hooks.active) return react.useState(initial);
-      const index = hooks.index++;
-      if (!(index in hooks.slots)) hooks.slots[index] = typeof initial === 'function' ? (initial as () => T)() : initial;
-      return [hooks.slots[index] as T, (next: T | ((previous: T) => T)) => {
-        hooks.slots[index] = typeof next === 'function' ? (next as (previous: T) => T)(hooks.slots[index] as T) : next;
+      const index = hooks.index++, slots = hooks.slots;
+      if (!(index in slots)) slots[index] = typeof initial === 'function' ? (initial as () => T)() : initial;
+      return [slots[index] as T, (next: T | ((previous: T) => T)) => {
+        slots[index] = typeof next === 'function' ? (next as (previous: T) => T)(slots[index] as T) : next;
       }];
     },
     useRef: <T,>(initial: T) => {
@@ -129,7 +129,7 @@ it('marks the exact bad text, blocks all submit paths, and recovers after correc
   change(render(), 'AB 3, BC 0, AC 5');
   const html = renderToStaticMarkup(render());
   expect(html).toContain('<mark>BC 0</mark>');
-  for (const label of [m.solve, problemVi.gradeCombined, problemVi.gradeSeparate]) {
+  for (const label of [m.solve]) {
     expect(button(render(), label).disabled).toBe(true); button(render(), label).onClick();
   }
   expect(done).not.toHaveBeenCalled();
@@ -178,14 +178,35 @@ it('reopens a persisted historical spec through SessionScreen with filled text a
   await storage.close();
 });
 
-it.each(['same_photo', 'work'] as const)('keeps photo grading destination %s available without quickPhoto', (destination) => {
+it('10.3 replaces the old grading shortcuts with Solve; work entry now belongs to the solution', () => {
   let session = sessionReducer(createSession('photo', ''), { type: 'problem_photos', photos: [photo] });
   const render = () => screen(() => ProblemEntryScreen({ ...baseProps, initialSpec: triangle, onDone: (spec, graphLayout, next) => {
     session = sessionReducer(session, { type: 'manual_spec', spec, ...(graphLayout ? { graphLayout } : {}), ...(next ? { next } : {}) });
   } }));
-  button(render(), destination === 'same_photo' ? problemVi.gradeCombined : problemVi.gradeSeparate).onClick();
-  expect(session.stage).toBe(destination === 'same_photo' ? 'work_reading' : 'work_capture');
+  const html = renderToStaticMarkup(render());
+  expect(html).not.toContain(problemVi.gradeCombined); expect(html).not.toContain(problemVi.gradeSeparate);
+  button(render(), m.solve).onClick();
+  expect(session.stage).toBe('solution');
   expect(session.reviewAcknowledged).toBe(false);
+});
+
+it('10.3 Edit from the solution saves a changed spec and returns to the newly solved answer', async () => {
+  let session = sessionReducer(createSession('edit-solution', ''), { type: 'manual_spec', spec: triangle });
+  const render = () => screen(() => SessionScreen({ session, busy: false, onBack: () => {}, onEvent: (event) => { session = sessionReducer(session, event); } }));
+  propsOf(render(), SolutionScreen).onEditProblem!();
+  const flowProps = propsOf(render(), ProblemFlowScreen), sessionSlots = hooks.slots;
+  hooks.slots = [];
+  const confirmProps = propsOf(screen(() => ProblemFlowScreen(flowProps)), ProblemConfirmScreen);
+  const entryProps = propsOf(ProblemConfirmScreen(confirmProps), ProblemEntryScreen);
+  hooks.slots = [];
+  const entry = () => screen(() => ProblemEntryScreen(entryProps));
+  expect(textarea(entry()).value).toBe(formatEdgeText(triangle.graph));
+  change(entry(), 'AB 2, BC 1, AC 5');
+  button(entry(), m.solve).onClick();
+  await Promise.resolve();
+  expect(session.stage).toBe('solution'); expect(session.solution?.answer).toMatchObject({ length: 3 });
+  hooks.slots = sessionSlots;
+  expect(propsOf(render(), SolutionScreen).session.solution?.answer).toMatchObject({ length: 3 });
 });
 
 it('shows horizontal photo pages, opens the requested zoom and wires change/rotate without losing text', () => {

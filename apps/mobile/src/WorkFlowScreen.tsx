@@ -26,6 +26,7 @@ import type { PhotoStore } from './flow/store.js';
 import type { Session, SessionEvent } from './flow/types.js';
 import './work.css';
 import { ReaderNotice } from './ReaderNotice.js';
+import { CameraScreen } from './CameraScreen.js';
 
 function blobOf(data: string): Blob {
   const [header, body] = data.split(',');
@@ -117,7 +118,7 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
       reason={readers?.onlineReason?.()} onSettings={onSettings}/>}</>;
   const alert = error && <div className="banner banner-error" role="alert">{error}
     {onSettings && <button className="btn btn-outline" onClick={onSettings}>{problemVi.settings}</button>}</div>;
-  if (showSolution) return <SolutionScreen session={s} busy={busy || working} onBack={() => setShowSolution(false)} onWork={(source) => {
+  if (showSolution) return <SolutionScreen session={s} busy={busy || working} onBack={() => setShowSolution(false)} onEvent={onEvent} {...(photoStore ? { photoStore } : {})} onWork={(source) => {
     setShowSolution(false);
     if (source === 'manual') switchManual();
     else void action(async () => { await onEvent({ type: 'work_capture_photos', photos: s.workPhotos }); });
@@ -159,6 +160,15 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
       await onEvent({ type: 'work_capture_photos', photos: s.workPhotos });
     })}>{m.add}</button><button className="btn btn-outline" onClick={switchManual}>{m.manual}</button></div>
   </div>;
+  if (s.stage === 'work_capture' && !s.workPhotos.length) return <CameraScreen preview={preview} busy={busy || working} workMode
+    {...(!readerReady ? { notice: <>{m.missingReader}<button className="btn btn-outline" disabled={busy || working} onClick={onSettings}>{problemVi.settings}</button></> } : {})}
+    {...(error ? { error } : {})} onBack={back} onNavigate={() => onSettings?.()} onManualInput={switchManual}
+    {...(s.problemPhotos.length === 1 ? { onSamePhoto: () => void action(async () => { await onEvent({ type: 'work_same_photo' }); }) } : {})}
+    onPhotos={(loaders) => void action(async () => {
+      let refs = s.workPhotos;
+      for (const load of loaders) refs = await add(await load(), refs);
+      if (refs.length) await onEvent({ type: 'work_photos', photos: refs });
+    })}/>;
   const unresolved = s.workPages?.find((p) => p.needsRegion && p.inspected);
   const failed = s.workPages?.find((p) => p.failed);
   return <div className="screen" data-stage={s.stage}><Topbar title={solutionVi.photoDestination} onBack={back}/><div className="content">{banner}

@@ -1,0 +1,631 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`10.3 answer cards on all 60 core fixtures > 01-elements-multigraph 1`] = `
+{
+  "detail": "Đồ thị có 3 đỉnh: A, B, I; có 3 cạnh: khuyên m, a, b.
+Khuyên: khuyên m. Đỉnh cô lập: I.
+Đây là đa đồ thị. Có cạnh song song.",
+  "main": "3 đỉnh · 3 cạnh",
+  "question": "Đỉnh và cạnh",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 02-elements-isolated 1`] = `
+{
+  "detail": "Đồ thị có 4 đỉnh: A, B, C, D; có 2 cạnh: A–B, B–C.
+Khuyên: không có. Đỉnh cô lập: D.
+Đây là đơn đồ thị. Không có cạnh song song.",
+  "main": "4 đỉnh · 2 cạnh",
+  "question": "Đỉnh và cạnh",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 03-degree-two-loops 1`] = `
+{
+  "detail": "Bậc của A là 5.
+Bậc của B là 1.
+Tổng bậc là 6. Các đỉnh bậc lẻ: A, B.",
+  "main": "A: 5 · B: 1",
+  "question": "Bậc của đỉnh",
+  "subLabel": "Tổng bậc",
+  "subValue": "6",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 04-degree-sequence-simple-impossible 1`] = `
+{
+  "main": "Không có",
+  "question": "Dãy bậc",
+  "subLabel": "Dãy bậc",
+  "subValue": "2, 3, 4, 3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 05-degree-sequence-multigraph 1`] = `
+{
+  "main": "Có",
+  "question": "Dãy bậc",
+  "subLabel": "Dãy bậc",
+  "subValue": "2, 3, 4, 3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 06-path-alternative 1`] = `
+{
+  "detail": "Một đường đi từ A đến D: A → B → D.",
+  "main": "A → B → D",
+  "question": "Đường đi từ A đến D",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 07-connectivity-components 1`] = `
+{
+  "main": "Không liên thông",
+  "question": "Liên thông",
+  "subLabel": "Số thành phần",
+  "subValue": "2",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 08-euler-reverse-circuit 1`] = `
+{
+  "detail": "Chu trình Euler: A → B → C → A.",
+  "main": "A → B → C → A",
+  "question": "Chu trình Euler · từ A",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 09-euler-loop-parallel 1`] = `
+{
+  "detail": "Chu trình Euler: A → A → B → A (qua các cạnh: khuyên m → a → b).",
+  "main": "A → A → B → A",
+  "question": "Chu trình Euler",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 10-hamilton-reverse-cycle 1`] = `
+{
+  "detail": "Chu trình Hamilton: A → B → C → D → E → A.",
+  "main": "A → B → C → D → E → A",
+  "question": "Chu trình Hamilton · từ A",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "5",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 11-hamilton-line-path-only 1`] = `
+{
+  "detail": "Đường đi Hamilton: A → B → C.",
+  "main": "A → B → C",
+  "question": "Đường đi Hamilton",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "2",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 12-dijkstra-tied-order 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến D: A → B → D, độ dài 4.",
+  "main": "A → B → D",
+  "question": "Đường đi ngắn nhất từ A đến D",
+  "subLabel": "Độ dài",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 13-tsp-tied-student-tour 1`] = `
+{
+  "detail": "Láng giềng gần nhất từ A: A → B → C → D → A, độ dài 16.",
+  "main": "A → B → C → D → A",
+  "question": "Người du lịch · láng giềng gần nhất · từ A",
+  "subLabel": "Độ dài",
+  "subValue": "16",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 14-postman-alternative-matching 1`] = `
+{
+  "detail": "Hành trình người đưa thư: A → B → C → A → D → C → D → B → A, độ dài 8.
+Tổng trọng số ban đầu 6; độ dài đi lặp 2. Các cạnh đi lặp: A–B, C–D.",
+  "main": "A → B → C → A → D → C → D → B → A",
+  "question": "Người đưa thư · từ A",
+  "subLabel": "Tổng",
+  "subValue": "8",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 15-postman-even-start 1`] = `
+{
+  "detail": "Hành trình người đưa thư: B → A → B → C → B, độ dài 10.
+Tổng trọng số ban đầu 5; độ dài đi lặp 5. Các cạnh đi lặp: A–B, B–C.",
+  "main": "B → A → B → C → B",
+  "question": "Người đưa thư · từ B",
+  "subLabel": "Tổng",
+  "subValue": "10",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 16-postman-all-even 1`] = `
+{
+  "detail": "Hành trình người đưa thư: A → B → C → A, độ dài 9.
+Tổng trọng số ban đầu 9; độ dài đi lặp 0.",
+  "main": "A → B → C → A",
+  "question": "Người đưa thư · từ A",
+  "subLabel": "Tổng",
+  "subValue": "9",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 17-answer-only-correct 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến C: A → B → C, độ dài 5.",
+  "main": "A → B → C",
+  "question": "Đường đi ngắn nhất từ A đến C",
+  "subLabel": "Độ dài",
+  "subValue": "5",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 18-short-answer-degree 1`] = `
+{
+  "detail": "Bậc của A là 2.
+Tổng bậc là 6. Các đỉnh bậc lẻ: không có.",
+  "main": "A: 2",
+  "question": "Bậc của đỉnh A",
+  "subLabel": "Tổng bậc",
+  "subValue": "6",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 19-four-true-false-items 1`] = `
+{
+  "main": "Ý 1 (Đồ thị có 3 đỉnh.): Đúng.
+Ý 2 (Đồ thị có 3 cạnh.): Sai.
+Ý 3 (Đồ thị liên thông.): Đúng.
+Ý 4 (Đồ thị có chu trình Hamilton.): Sai.",
+  "question": "Kiểm tra phát biểu",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 20-four-choice-question 1`] = `
+{
+  "main": "Ý 1 (Bậc B bằng 2.): Đúng.
+Ý 2 (Có 3 cạnh.): Sai.
+Ý 3 (Có 2 đỉnh.): Sai.
+Ý 4 (Không liên thông.): Sai.",
+  "question": "Kiểm tra phát biểu",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 21-arithmetic-loop-degree 1`] = `
+{
+  "detail": "Bậc của A là 4.
+Bậc của B là 2.
+Bậc của I là 0.
+Tổng bậc là 6. Các đỉnh bậc lẻ: không có.",
+  "main": "A: 4 · B: 2 · I: 0",
+  "question": "Bậc của đỉnh",
+  "subLabel": "Tổng bậc",
+  "subValue": "6",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 22-arithmetic-route-length 1`] = `
+{
+  "detail": "Một đường đi từ A đến C: A → B → C.",
+  "main": "A → B → C",
+  "question": "Đường đi từ A đến C",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 23-arithmetic-dijkstra-addition 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến B: A → C → B, độ dài 4.",
+  "main": "A → C → B",
+  "question": "Đường đi ngắn nhất từ A đến B",
+  "subLabel": "Độ dài",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 24-condition-dirac-not-necessary 1`] = `
+{
+  "detail": "Chu trình Hamilton: A → B → C → D → E → A.",
+  "main": "A → B → C → D → E → A",
+  "question": "Chu trình Hamilton",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "5",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 25-condition-ore-assumption 1`] = `
+{
+  "detail": "Chu trình Hamilton: A → B → C → D → E → A.",
+  "main": "A → B → C → D → E → A",
+  "question": "Chu trình Hamilton",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "5",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 26-condition-euler-disconnected 1`] = `
+{
+  "detail": "Không có chu trình Euler thỏa yêu cầu vì đồ thị không liên thông.",
+  "main": "Không có",
+  "question": "Chu trình Euler",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 27-omission-euler-edges 1`] = `
+{
+  "detail": "Chu trình Euler: A → B → C → A.",
+  "main": "A → B → C → A",
+  "question": "Đường đi hoặc chu trình Euler",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 28-omission-hamilton-vertex 1`] = `
+{
+  "detail": "Đường đi Hamilton: A → B → C → D.",
+  "main": "A → B → C → D",
+  "question": "Đường đi Hamilton",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 29-omission-dijkstra-label 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến D: A → B → D, độ dài 4.",
+  "main": "A → B → D",
+  "question": "Đường đi ngắn nhất từ A đến D",
+  "subLabel": "Độ dài",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 30-missing-edge-path 1`] = `
+{
+  "detail": "Một đường đi từ A đến C: A → B → C.",
+  "main": "A → B → C",
+  "question": "Đường đi từ A đến C",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 31-missing-edge-euler-diagonal 1`] = `
+{
+  "detail": "Chu trình Euler: A → B → C → D → A.",
+  "main": "A → B → C → D → A",
+  "question": "Chu trình Euler",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 32-missing-edge-dijkstra-via 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến D: A → B → D, độ dài 4.",
+  "main": "A → B → D",
+  "question": "Đường đi ngắn nhất từ A đến D",
+  "subLabel": "Độ dài",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 33-repeat-euler-edge 1`] = `
+{
+  "detail": "Chu trình Euler: A → B → C → A.",
+  "main": "A → B → C → A",
+  "question": "Đường đi hoặc chu trình Euler",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 34-repeat-hamilton-vertex 1`] = `
+{
+  "detail": "Đường đi Hamilton: A → B → C → D.",
+  "main": "A → B → C → D",
+  "question": "Đường đi Hamilton",
+  "subLabel": "Số cạnh đi qua",
+  "subValue": "3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 35-repeat-postman-odd-endpoint 1`] = `
+{
+  "detail": "Hành trình người đưa thư: A → B → C → A → D → C → D → B → A, độ dài 8.
+Tổng trọng số ban đầu 6; độ dài đi lặp 2. Các cạnh đi lặp: A–B, C–D.",
+  "main": "A → B → C → A → D → C → D → B → A",
+  "question": "Người đưa thư · từ A",
+  "subLabel": "Tổng",
+  "subValue": "8",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 36-confusion-prim-and-nearest 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến D: A → B → D, độ dài 4.",
+  "main": "A → B → D",
+  "question": "Đường đi ngắn nhất từ A đến D",
+  "subLabel": "Độ dài",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 37-confusion-prim-only 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến F: A → E → F, độ dài 6.",
+  "main": "A → E → F",
+  "question": "Đường đi ngắn nhất từ A đến F",
+  "subLabel": "Độ dài",
+  "subValue": "6",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 38-confusion-nearest-only 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến E: A → E, độ dài 2.",
+  "main": "A → E",
+  "question": "Đường đi ngắn nhất từ A đến E",
+  "subLabel": "Độ dài",
+  "subValue": "2",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 39-choice-nearest-heavy-edge 1`] = `
+{
+  "detail": "Láng giềng gần nhất từ A: A → B → C → D → A, độ dài 16.",
+  "main": "A → B → C → D → A",
+  "question": "Người du lịch · láng giềng gần nhất · từ A",
+  "subLabel": "Độ dài",
+  "subValue": "16",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 40-choice-settled-vertex 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến D: A → B → D, độ dài 4.",
+  "main": "A → B → D",
+  "question": "Đường đi ngắn nhất từ A đến D",
+  "subLabel": "Độ dài",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 41-choice-unreachable-label 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến D: A → B → D, độ dài 4.",
+  "main": "A → B → D",
+  "question": "Đường đi ngắn nhất từ A đến D",
+  "subLabel": "Độ dài",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 42-conclusion-connectivity 1`] = `
+{
+  "main": "Không liên thông",
+  "question": "Liên thông",
+  "subLabel": "Số thành phần",
+  "subValue": "2",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 43-conclusion-nonshortest-traceback 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến C: A → B → C, độ dài 2.",
+  "main": "A → B → C",
+  "question": "Đường đi ngắn nhất từ A đến C",
+  "subLabel": "Độ dài",
+  "subValue": "2",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 44-conclusion-answer-only-wrong 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến C: A → B → C, độ dài 5.",
+  "main": "A → B → C",
+  "question": "Đường đi ngắn nhất từ A đến C",
+  "subLabel": "Độ dài",
+  "subValue": "5",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 45-task-euler-path-for-circuit 1`] = `
+{
+  "detail": "Không có chu trình Euler thỏa yêu cầu vì không thỏa điều kiện bậc.",
+  "main": "Không có",
+  "question": "Chu trình Euler",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 46-task-tsp-missing-return 1`] = `
+{
+  "detail": "Hành trình tối ưu: A → B → C → A, độ dài 3.",
+  "main": "A → B → C → A",
+  "question": "Người du lịch · tối ưu · từ A",
+  "subLabel": "Độ dài",
+  "subValue": "3",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 47-task-postman-wrong-start 1`] = `
+{
+  "detail": "Hành trình người đưa thư: B → A → B → C → B, độ dài 10.
+Tổng trọng số ban đầu 5; độ dài đi lặp 5. Các cạnh đi lặp: A–B, B–C.",
+  "main": "B → A → B → C → B",
+  "question": "Người đưa thư · từ B",
+  "subLabel": "Tổng",
+  "subValue": "10",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 48-confirm-low-confidence 1`] = `
+{
+  "detail": "Bậc của A là 4.
+Bậc của B là 2.
+Bậc của I là 0.
+Tổng bậc là 6. Các đỉnh bậc lẻ: không có.",
+  "main": "A: 4 · B: 2 · I: 0",
+  "question": "Bậc của đỉnh",
+  "subLabel": "Tổng bậc",
+  "subValue": "6",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 49-confirm-uncertain-weight 1`] = `
+{
+  "detail": "Đường đi ngắn nhất từ A đến B: A → C → B, độ dài 4.",
+  "main": "A → C → B",
+  "question": "Đường đi ngắn nhất từ A đến B",
+  "subLabel": "Độ dài",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 50-confirm-edge-id-count 1`] = `
+{
+  "detail": "Một đường đi từ A đến C: A → B → C.",
+  "main": "A → B → C",
+  "question": "Đường đi từ A đến C",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 51-insufficient-empty-work 1`] = `
+{
+  "detail": "Bậc của A là 1.
+Bậc của B là 2.
+Bậc của C là 1.
+Tổng bậc là 4. Các đỉnh bậc lẻ: A, C.",
+  "main": "A: 1 · B: 2 · C: 1",
+  "question": "Bậc của đỉnh",
+  "subLabel": "Tổng bậc",
+  "subValue": "4",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 52-solve-elements-loop-parallel 1`] = `
+{
+  "detail": "Đồ thị có 3 đỉnh: A, B, I; có 3 cạnh: khuyên m, a, b.
+Khuyên: khuyên m. Đỉnh cô lập: I.
+Đây là đa đồ thị. Có cạnh song song.",
+  "main": "3 đỉnh · 3 cạnh",
+  "question": "Đỉnh và cạnh",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 53-solve-degree-handshake 1`] = `
+{
+  "detail": "Bậc của A là 4.
+Bậc của B là 2.
+Bậc của I là 0.
+Tổng bậc là 6. Các đỉnh bậc lẻ: không có.",
+  "main": "A: 4 · B: 2 · I: 0",
+  "question": "Bậc của đỉnh",
+  "subLabel": "Tổng bậc",
+  "subValue": "6",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 54-solve-path-unreachable 1`] = `
+{
+  "detail": "Không có đường đi từ A đến C.",
+  "main": "Không có",
+  "question": "Đường đi từ A đến C",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 55-solve-konigsberg-no-euler 1`] = `
+{
+  "detail": "Không có đường đi hoặc chu trình Euler thỏa yêu cầu vì không thỏa điều kiện bậc.",
+  "main": "Không có",
+  "question": "Đường đi hoặc chu trình Euler",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 56-solve-hamilton-no-cycle 1`] = `
+{
+  "detail": "Không có chu trình Hamilton thỏa yêu cầu vì không thỏa quy tắc chu trình Hamilton.",
+  "main": "Không có",
+  "question": "Chu trình Hamilton",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 57-solve-dijkstra-unreachable 1`] = `
+{
+  "detail": "Không có đường đi từ A đến C.",
+  "main": "Không có",
+  "question": "Đường đi ngắn nhất từ A đến C",
+  "subLabel": "",
+  "subValue": "",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 58-solve-tsp-greedy-not-optimal 1`] = `
+{
+  "detail": "Láng giềng gần nhất từ A: A → B → C → D → A, độ dài 16.
+Hành trình tối ưu: A → B → D → C → A, độ dài 9.
+Từ A: độ dài láng giềng gần nhất 16, độ dài tối ưu 9, chênh lệch 7.",
+  "main": "A → B → D → C → A",
+  "question": "Người du lịch · so sánh hai cách · từ A",
+  "subLabel": "Độ dài",
+  "subValue": "9",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 59-solve-postman-two-odd 1`] = `
+{
+  "detail": "Hành trình người đưa thư: B → A → B → C → B, độ dài 10.
+Tổng trọng số ban đầu 5; độ dài đi lặp 5. Các cạnh đi lặp: A–B, B–C.",
+  "main": "B → A → B → C → B",
+  "question": "Người đưa thư · từ B",
+  "subLabel": "Tổng",
+  "subValue": "10",
+}
+`;
+
+exports[`10.3 answer cards on all 60 core fixtures > 60-solve-postman-four-odd 1`] = `
+{
+  "detail": "Hành trình người đưa thư: A → B → C → A → D → C → D → B → A, độ dài 8.
+Tổng trọng số ban đầu 6; độ dài đi lặp 2. Các cạnh đi lặp: A–B, C–D.",
+  "main": "A → B → C → A → D → C → D → B → A",
+  "question": "Người đưa thư · từ A",
+  "subLabel": "Tổng",
+  "subValue": "8",
+}
+`;

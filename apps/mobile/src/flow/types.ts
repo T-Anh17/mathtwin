@@ -20,6 +20,7 @@ export interface Session {
   spec?: ProblemSpec; specConfirmed: boolean; specSource: 'photo' | 'manual';
   solution?: Solution;
   assumed?: Assumption[];
+  assumptionAnswers?: Record<string, unknown>;
   autoSolve?: AutoSolveDecision;
   workPhotos: PhotoRef[]; workLines: WorkLine[]; workAnswers: WorkAnswer[]; workSource?: 'photo' | 'manual';
   workGrade?: WorkGrade; reviewAcknowledged: boolean;
@@ -43,8 +44,11 @@ export type SessionEvent =
   | { type: 'auto_solved'; outcome: ReadOutcome; ms: number }
   | { type: 'auto_task'; task: ProblemSpec['task'] }
   | { type: 'auto_failed'; reason: AutoSolveFailure }
+  | { type: 'assumption_choose'; item: string; value: unknown }
+  | { type: 'assumption_confirm'; item: string }
   | { type: 'spec_confirmed' | 'manual_spec'; spec: ProblemSpec; graphLayout?: GraphLayout; next?: ProblemDestination }
   | { type: 'work_capture'; source: 'photo' | 'manual' }
+  | { type: 'work_same_photo' }
   | { type: 'work_photos'; photos: PhotoRef[] }
   /** complete=false checkpoints a page while more pages are being read; omitted means final reading. */
   | { type: 'work_read'; lines: WorkLine[]; ms: number; complete?: boolean }

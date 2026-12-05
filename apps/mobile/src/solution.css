@@ -15,3 +15,63 @@
 .solution-number { align-self: start; display: grid; place-items: center; height: 28px; border-radius: 50%; background: var(--secondary); color: var(--primary); }
 .solution-input { display: grid; gap: 8px; width: 100%; }
 .solution-input .btn { min-height: 44px; }
+.solution-screen { position: relative; height: 100dvh; min-height: 400px; overflow: hidden; background: var(--camera); font-size: 15px; }
+.product-app:has(.solution-screen), .product-app:has(.cam) { padding: 0; }
+.resumed-overlay { position: absolute; z-index: 3; top: 100px; left: 12px; right: 12px; margin: 0; pointer-events: none; }
+.solution-screen .photo-strip { position: absolute; inset: 0 0 auto; height: 230px; display: flex; overflow: hidden; }
+.photo-strip > button { min-width: 0; flex: 1; border: 0; padding: 0; background: var(--camera); cursor: zoom-in; }
+.photo-strip img { width: 100%; height: 100%; object-fit: cover; }
+.solution-screen .scrim { position: absolute; z-index: 2; inset: 0 0 auto; height: 120px; background: linear-gradient(rgb(8 12 26 / .7), transparent); pointer-events: none; }
+.solution-screen .cam-top .icon-btn { background: var(--camera); color: #fff; }
+.solution-screen > .sheet { z-index: 6; top: 150px; padding: 0; gap: 0; transition: top 220ms cubic-bezier(.2,.8,.2,1); animation: solution-sheet-up 220ms cubic-bezier(.2,.8,.2,1); }
+.solution-screen > .sheet[data-snap="0"] { top: max(8px, env(safe-area-inset-top)); }
+.solution-screen > .sheet[data-snap="2"] { top: min(300px, 45dvh); }
+.solution-screen.no-photo > .sheet { top: env(safe-area-inset-top, 0px); }
+.sheet-grip { flex-shrink: 0; height: 28px; padding: 8px; border: 0; background: transparent; cursor: ns-resize; touch-action: none; }
+.sheet-grip .sheet-handle { display: block; margin: 0 auto; }
+.solution-screen .sheet-body { overflow: auto; overscroll-behavior: contain; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 0 16px 16px; }
+.solution-screen .sheet-body > * { flex-shrink: 0; min-width: 0; }
+.understood { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--background); font-size: 13px; }
+.understood > svg { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; }
+.understood .grow { flex: 1; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.understood .edit { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--primary); cursor: pointer; }
+.understood .edit svg { width: 14px; height: 14px; }
+.answer { border-radius: 20px; padding: 18px 18px 20px; background: var(--primary); color: #fff; display: flex; flex-direction: column; gap: 6px; }
+.answer-label { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-amber); }
+.answer-q { font-size: 14px; opacity: .8; }
+.answer-main { font-size: 26px; font-weight: 800; line-height: 1.25; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer-sub { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.answer-sub b { margin-left: 4px; font-size: 22px; font-weight: 800; color: var(--brand-amber); }
+.answer details { font-size: 13px; line-height: 1.6; }
+.graph-card { border: 1px solid var(--border); border-radius: 20px; padding: 8px 8px 4px; background: var(--surface); }
+.graph-card p { margin: 4px 8px; }
+.solution-screen .graph-svg .hl { stroke: var(--brand-amber); }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sec-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.sec-head span { font-size: 13px; color: var(--muted); }
+.solution-screen .solution-steps { gap: 0; margin-top: 4px; }
+.step-row { border-top: 1px solid var(--border); }
+.step-row:first-child { border-top: 0; }
+.solution-screen .solution-step { border: 0; border-radius: 0; padding: 12px 0; grid-template-columns: 28px minmax(0, 1fr) 20px; background: transparent; white-space: pre-wrap; }
+.solution-step > svg { width: 18px; height: 18px; margin-top: 4px; color: var(--muted); }
+.solution-screen .solution-step[aria-pressed="true"] { background: var(--primary-light); }
+.solution-screen .sticky-actions { position: static; flex-shrink: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 12px 16px max(20px, env(safe-area-inset-bottom)); gap: 10px; }
+.solution-screen .sticky-actions > .btn-outline { width: 48px; flex: 0 0 48px; padding: 0; }
+.solution-screen .sticky-actions > .btn-primary { min-width: 0; flex: 1; padding: 0 10px; font-size: 14px; }
+.solution-unsure { background: var(--background); border-radius: 14px; padding: 12px; }
+.solution-unsure h3, .confirm-sheet h2 { margin: 0; font-size: 20px; }
+.solution-unsure > p { margin-bottom: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.assumption-row p { font-size: 14px; margin: 12px 0 4px; }
+.candidate-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.candidate-chips .chip { cursor: pointer; min-height: 40px; }
+.candidate-chips .chip[aria-pressed="true"] { background: var(--primary); color: #fff; border-color: var(--primary); }
+.solution-modal { position: absolute; z-index: 20; inset: 0; background: rgb(8 12 26 / .7); }
+.solution-modal .confirm-sheet { max-height: calc(100% - 60px); overflow: auto; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.confirm-sheet > .icon-btn { align-self: flex-end; }
+.photo-zoom { position: fixed; background: var(--camera); color: #fff; display: flex; flex-direction: column; }
+.zoom-tools { display: flex; gap: 16px; align-items: center; flex-shrink: 0; padding: max(12px, env(safe-area-inset-top)) 12px 12px; }
+.zoom-tools label { display: flex; flex-direction: column; flex: 1; font-size: 13px; }
+.zoom-scroll { flex: 1; overflow: auto; min-height: 0; touch-action: pan-x pan-y pinch-zoom; }
+.solution-screen button:disabled { opacity: .5; cursor: default; }
+@keyframes solution-sheet-up { from { transform: translateY(40px); opacity: .5; } to { transform: translateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .solution-screen > .sheet { animation: none; transition: none; } }

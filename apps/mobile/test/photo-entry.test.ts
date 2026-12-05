@@ -46,6 +46,7 @@ import { WorkFlowScreen } from '../src/WorkFlowScreen.js';
 import { captureImage } from '../src/capture.js';
 import { createMemoryStorage } from '../src/storage/memory.js';
 import { createSession, sessionReducer } from '../src/flow/sessionReducer.js';
+import { historyItem } from '../src/flow/history.js';
 import { productVi } from '../src/product-messages.vi.js';
 import { cameraVi } from '../src/camera.vi.js';
 import { ProblemEntryScreen } from '../src/ProblemEntryScreen.js';
@@ -122,8 +123,8 @@ it('cancels the camera on the work screen silently and preserves its photos', as
   const onEvent = vi.fn();
   const render = () => screen(() => WorkFlowScreen({ session, busy: false, photoStore: storage.photos, onEvent, onBack: () => {} }));
   camera.getPhoto.mockRejectedValue(new Error('User cancelled photos app'));
-  propsOf(render(), PhotoActions).onPhotos([captureImage]);
-  await vi.waitFor(() => { expect(camera.cleanup).toHaveBeenCalledOnce(); expect(propsOf(render(), PhotoActions).disabled).toBe(false); });
+  propsOf(render(), CameraScreen).onPhotos([captureImage]);
+  await vi.waitFor(() => { expect(camera.cleanup).toHaveBeenCalledOnce(); expect(propsOf(render(), CameraScreen).busy).toBe(false); });
   expect(renderToStaticMarkup(render())).not.toContain('role="alert"'); expect(onEvent).not.toHaveBeenCalled();
   await storage.close();
 });
@@ -175,5 +176,21 @@ it.each(['history', 'settings'] as const)('opens %s without BottomNav and return
     : component(() => SettingsScreen(propsOf(tree, SettingsScreen)));
   propsOf(secondary, Topbar).onBack();
   expect(propsOf(render(), CameraScreen)).toBeDefined();
+  await storage.close();
+});
+
+it('10.3 returns from a solution reopened in history to the camera for a new problem', async () => {
+  const storage = createMemoryStorage();
+  const saved = sessionReducer(createSession('history-solution', '2026-12-05T00:00:00Z'), { type: 'manual_spec', spec: {
+    graph: { directed: false, vertices: [{ id: 'A', label: 'A' }], edges: [] }, task: { type: 'elements' }, questionFormat: 'tu_luan',
+  } });
+  await storage.sessions.put(saved);
+  const render = () => screen(() => App({ sessionStore: storage.sessions, photoStore: storage.photos }));
+  propsOf(render(), CameraScreen).onNavigate('history');
+  propsOf(render(), HistoryScreen).onOpenHistory(historyItem(saved));
+  await vi.waitFor(() => expect(propsOf(render(), SessionScreen).session.stage).toBe('solution'));
+  propsOf(render(), SessionScreen).onBack();
+  expect(propsOf(render(), CameraScreen)).toBeDefined();
+  expect((await storage.sessions.get(saved.id))?.stage).toBe('solution');
   await storage.close();
 });
