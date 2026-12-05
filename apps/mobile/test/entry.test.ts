@@ -74,11 +74,27 @@ const triangle: ProblemSpec = { graph: { directed: false, vertices: [{ id: 'v1',
   task: { type: 'shortest_path', from: 'v1', to: 'v3' }, questionFormat: 'tu_luan' };
 beforeEach(() => { hooks.slots = []; hooks.index = 0; hooks.active = false; });
 
+it('places manual entry on a photo-backed sheet or fills the screen when no photo exists', () => {
+  const props = { ...baseProps, initialSpec: triangle, onDone: () => {} };
+  const photographed = renderToStaticMarkup(createElement(ProblemEntryScreen, props));
+  expect(photographed).toContain('photo-strip entry-photos'); expect(photographed).toContain('class="sheet"');
+  expect(photographed).toContain('Gõ đề'); expect(photographed).toContain(m.photoHint);
+  expect(photographed.indexOf('photo-strip')).toBeLessThan(photographed.indexOf('class="sheet"'));
+  const manual = renderToStaticMarkup(createElement(ProblemEntryScreen, { ...props, photos: [] }));
+  expect(manual).toContain('entry-screen no-photo'); expect(manual).not.toContain('photo-strip');
+  const form = EntryTaskForm({ spec: triangle, reviewed: true, onChange: () => {} });
+  const topChoices = nodes(form).find((n) => n.props['aria-label'] === problemVi.task)!;
+  expect(nodes(topChoices).filter((n) => n.type === 'button').map((n) => n.props.children)).toEqual([
+    m.tasks.shortest_path, m.tasks.euler, m.tasks.hamilton, m.tasks.degree, m.tasks.tsp,
+  ]);
+  expect(renderToStaticMarkup(form)).toContain(m.moreTasks);
+});
+
 it('keeps every selected chip legible in interaction states with a thicker border', () => {
   const css = readFileSync(new URL('../src/problem.css', import.meta.url), 'utf8');
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]+)\}/gu)];
   for (const state of ['', ':hover', ':active', ':focus']) {
-    const selector = `.entry-chips .btn[aria-pressed=true]${state}`;
+    const selector = `.entry-chips .chip[aria-pressed=true]${state}`;
     const rule = rules.find((r) => r[1]!.split(',').map((s) => s.trim()).includes(selector));
     expect(rule, selector).toBeDefined();
     const declarations = rule![2]!;
@@ -94,7 +110,7 @@ it('keeps every selected chip legible in interaction states with a thicker borde
     expect(selected.length).toBeGreaterThan(0);
     for (const chip of selected) {
       expect(chips).toContain(chip.props);
-      expect(chip.props.className).toBe('btn btn-outline');
+      expect(chip.props.className).toBe('chip');
     }
   }
 });

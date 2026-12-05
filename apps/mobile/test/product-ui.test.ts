@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App.js';
 import { cameraVi } from '../src/camera.vi.js';
-import { HomeScreen } from '../src/HomeScreen.js';
+import { CameraScreen } from '../src/CameraScreen.js';
 import { ConfirmScreen } from '../src/ConfirmScreen.js';
 import { ResultScreen } from '../src/ResultScreen.js';
 import { HistoryScreen, SettingsScreen } from '../src/SecondaryScreens.js';
@@ -23,8 +23,8 @@ const noop = () => {};
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const source = join(root, 'apps/mobile/src');
 const read = (file: string) => readFileSync(join(root, file), 'utf8').replaceAll('\r\n', '\n');
-const home = (state: ScreenState) => renderToStaticMarkup(createElement(HomeScreen, {
-  state, history: sampleHistory, actions, onPhotos: noop, onNavigate: noop, onOpenHistory: noop,
+const home = (state: ScreenState) => renderToStaticMarkup(createElement(CameraScreen, {
+  preview: true, busy: state === 'dang-tai', ...(state === 'loi' ? { error: m.blurryTitle } : {}), onPhotos: noop, onManualInput: noop, onNavigate: noop,
 }));
 const confirm = (state: ScreenState) => renderToStaticMarkup(createElement(ConfirmScreen, { state, data: sampleConfirmation, actions, onBack: noop }));
 const renderResult = (props: ResultProps) => renderToStaticMarkup(createElement(ResultScreen, props));
@@ -37,7 +37,7 @@ describe('UI-1 · 3 màn × 4 trạng thái wireframe', () => {
   for (const state of states) {
     it(`Trang chủ A · ${state}`, () => {
       const html = home(state);
-      expect(html).toContain(state === 'dang-tai' ? m.loading.title : state === 'rong' ? m.noHistory : m.heroTitle);
+      expect(html).toContain(cameraVi.hint); expect(html).toContain(cameraVi.manual); expect(html).not.toContain('bottom-nav');
     });
     it(`Xác nhận B · ${state}`, () => {
       const html = confirm(state);
@@ -68,9 +68,9 @@ describe('Nội dung và các điểm nối', () => {
   });
   it('cho chọn ảnh ngay, không đòi model ở Trang chủ', () => {
     const html = home('du-lieu');
-    expect(html).toMatch(/class="btn btn-hero btn-block">/);
-    expect(html).toContain(problemVi.takePhoto);
-    expect(html).toContain(m.upload);
+    expect(html).toContain('class="shutter"');
+    expect(html).toContain(cameraVi.capture);
+    expect(html).toContain(cameraVi.upload);
     expect(html).not.toContain(m.downloadReader);
     expect(html).not.toContain(m.missingReader);
   });
@@ -97,13 +97,14 @@ describe('Nội dung và các điểm nối', () => {
 });
 
 describe('Nhận diện và tài nguyên offline', () => {
-  it('token và CSS component chép nguyên khối wireframe, bỏ khung và nấc xám', () => {
+  it('keeps wireframe tokens/components while retiring the old hero and bottom navigation', () => {
     const css = read('docs/design/wireframe.html').split('<style>')[1]!.split('</style>')[0]!;
     const tokens = read('apps/mobile/src/tokens.css');
     expect(tokens).toContain('  --camera: #0d1326;');
     expect(tokens.replace('  --camera: #0d1326;\n', '').trim()).toBe(css.match(/:root \{[\s\S]*?\n\}/)![0]);
     const expected = css.slice(css.indexOf('* { box-sizing'), css.indexOf('/* ===== THANH WIREFRAME'))
-      .replace(/\.phone \{[\s\S]*?\}\nbody\[data-frame\] \.phone \{[\s\S]*?\}\n\.status-bar \{[\s\S]*?\}\n/, '');
+      .replace(/\.phone \{[\s\S]*?\}\nbody\[data-frame\] \.phone \{[\s\S]*?\}\n\.status-bar \{[\s\S]*?\}\n/, '')
+      .replace(/^\.(?:btn-hero|bottom-nav|hero-card|hero-deco)[^\n]+\n/gm, '');
     expect(read('apps/mobile/src/ui.css')).toBe(expected);
   });
   it('logo dùng đúng SVG và nhận màu qua prop', () => {

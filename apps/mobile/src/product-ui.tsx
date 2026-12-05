@@ -1,9 +1,9 @@
 import React from 'react';
-import { ArrowRight, Camera, ChevronLeft, CircleCheck, CircleDashed, CircleHelp, CircleX, FileQuestion, History, LoaderCircle, RotateCcw, Settings2, Trash2, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, CircleCheck, CircleDashed, CircleHelp, CircleX, FileQuestion, LoaderCircle, RotateCcw, Trash2, X } from 'lucide-react';
 import { sessionVi } from './flow/messages.vi.js';
 import type { ReactNode } from 'react';
 import { productVi as m } from './product-messages.vi.js';
-import type { CropData, GraphDrawing, HistoryItem, Tab, Verdict } from './product-types.js';
+import type { CropData, GraphDrawing, HistoryItem, Verdict } from './product-types.js';
 
 export const verdictStyle = {
   dung: { className: 'v-ok', Icon: CircleCheck }, sai: { className: 'v-wrong', Icon: CircleX },
@@ -13,12 +13,6 @@ export const verdictStyle = {
 export function Topbar({ title, onBack, onRegrade }: { title: string; onBack: () => void; onRegrade?: () => void }) {
   return <div className="topbar"><button className="icon-btn" aria-label={m.back} onClick={onBack}><ChevronLeft/></button><h1>{title}</h1>
     {onRegrade && <button className="icon-btn" aria-label={m.regrade} onClick={onRegrade}><RotateCcw/></button>}</div>;
-}
-
-export function BottomNav({ active, onNavigate }: { active: Tab; onNavigate: (tab: Tab) => void }) {
-  const tabs = [{ id: 'home', Icon: Camera, title: m.home }, { id: 'history', Icon: History, title: m.history }, { id: 'settings', Icon: Settings2, title: m.settings }] as const;
-  return <nav className="bottom-nav">{tabs.map(({ id, Icon, title }) => <a key={id} href={`#${id}`} aria-current={active === id ? 'page' : undefined}
-    onClick={(event) => { event.preventDefault(); onNavigate(id); }}><Icon/>{title}</a>)}</nav>;
 }
 
 export function HistoryRows({ rows, onOpen, onRemove }: { rows: readonly HistoryItem[]; onOpen: (item: HistoryItem) => void; onRemove?: (item: HistoryItem) => void }) {

@@ -5,5 +5,21 @@
 .settings-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .settings-toggle input { width: 22px; height: 22px; flex: none; }
 .settings-screen .work-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.settings-screen, .history-screen { background: var(--background); font-size: 15px; }
+.settings-screen .topbar, .history-screen .topbar { position: sticky; top: 0; z-index: 2; background: var(--background); border-bottom: 1px solid var(--border); min-height: 60px; }
+.settings-screen .topbar h1, .history-screen .topbar h1 { font-size: 20px; font-weight: 700; }
+.settings-screen .content { gap: 0; }
+.settings-section { padding: 24px 0; border-bottom: 1px solid var(--border); }
+.settings-section .section-title { font-size: 17px; }
+.settings-section p { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.settings-section label:not(.settings-toggle) { display: grid; gap: 8px; font-size: 14px; }
+.settings-section input[type=password] { width: 100%; min-width: 0; min-height: 48px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); font: inherit; }
+.settings-screen .btn { height: auto; min-height: 48px; white-space: normal; padding-top: 10px; padding-bottom: 10px; }
+.settings-model { padding: 16px 0; border-top: 1px solid var(--border); }
+.settings-model h3 { font-size: 15px; margin: 0; }
+.settings-screen > .content > .settings-toggle { padding: 20px 0; }
+.history-screen .list { background: transparent; border: 0; border-radius: 0; }
+.history-screen .list-row { padding: 18px 0; cursor: default; }
+.history-screen .row-title, .history-screen .row-meta { white-space: normal; overflow-wrap: anywhere; }
 .session-timings { margin: 12px 16px; }
 .session-timings dd { overflow-wrap: anywhere; }

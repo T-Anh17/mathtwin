@@ -48,7 +48,7 @@ export function SettingsScreen({ onNavigate, onBenchmark, onDemo, onResume, mode
   return <div className="screen settings-screen"><Topbar title={productVi.settings} onBack={() => { if (!disabled) onNavigate('home'); }}/><div className="content">
     {onResume && <button className="btn btn-outline btn-block" disabled={disabled} onClick={onResume}>{m.resumeGrading}</button>}
     {onlineAccess && <OnlineSettings access={onlineAccess} preview={preview ?? false} disabled={disabled}/>}
-    <h2 className="section-title">{m.models}</h2><p>{m.downloadNote}</p>
+    <section className="settings-section"><h2 className="section-title">{m.models}</h2><p>{m.downloadNote}</p>
     {developerMode && <label className="settings-toggle"><input type="checkbox" checked={problemReaderEnabled} disabled={disabled || !onProblemReaderEnabled}
       onChange={(event) => onProblemReaderEnabled?.(event.target.checked)}/>{m.enableProblemReader}</label>}
     <p>{m.activeReader(preferredHandwritingModel(models))}</p>
@@ -57,7 +57,7 @@ export function SettingsScreen({ onNavigate, onBenchmark, onDemo, onResume, mode
       const files = manifest.files.filter((f) => f.model === model), bytes = files.reduce((n, f) => n + f.bytes, 0);
       const state = models.find((s) => s.model === model);
       const ready = state?.ready ?? false;
-      return <section className="card" key={model}><h3>{model === 'h' ? m.hFallback : m[model]}</h3><p>{ready ? m.downloaded : m.missing}</p>
+      return <div className="settings-model" key={model}><h3>{model === 'h' ? m.hFallback : m[model]}</h3><p>{ready ? m.downloaded : m.missing}</p>
         <p>{m.progress(state?.downloadedBytes ?? 0, bytes)}</p>
         <progress max={bytes} value={state?.downloadedBytes ?? 0} aria-label={m.download}/>
         {model === 'h2' && <p>{m.h2Distribution}</p>}
@@ -70,11 +70,11 @@ export function SettingsScreen({ onNavigate, onBenchmark, onDemo, onResume, mode
             try { await modelApi?.importModel?.({ model }); } finally { await refresh(); }
           })}>{m.importModel}</button>
           <button className="btn btn-outline" disabled={disabled || !modelApi || !(state?.downloadedBytes)} onClick={() => modelAction(model, true)}>{m.remove}</button></div>
-      </section>;
+      </div>;
     })}
     {developerMode && <p>{m.d}</p>}
     {downloading && <button className="btn btn-outline" onClick={() => { void modelApi?.cancelDownload().catch((e: unknown) => setMessage(messageFor(e))); }}>{m.cancel}</button>}
-    <section className="card"><h2 className="section-title">{m.storage}</h2>
+    </section><section className="settings-section"><h2 className="section-title">{m.storage}</h2>
       <p>{m.history}: {usage ? m.historySize(usage.sessions, usage.historyBytes) : m.pending}</p>
       <p>{m.photos}: {usage ? m.bytes(usage.photoBytes) : m.pending}</p><p>{m.clearNote}</p>
       <button className="btn btn-outline btn-block" disabled={disabled || !onClear} onClick={() => void action(async () => { await onClear?.(); setMessage(m.cleared); })}>{m.clear}</button>

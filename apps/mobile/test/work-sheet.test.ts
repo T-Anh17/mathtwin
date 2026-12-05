@@ -165,6 +165,16 @@ it('opens uncertain reading directly in one quick review sheet, with amber evide
   expect(html).toContain(m.quickSubmit(1));
 });
 
+it('hides Em viết without source text rather than substituting the tutor message', () => {
+  const data = resultView(graded([line(0, 'Đồ thị có 9 đỉnh.')]));
+  if (data.verdict !== 'sai') throw new Error('Expected wrong result');
+  delete data.written; delete data.readingCheck;
+  const render = () => renderToStaticMarkup(createElement(ResultScreen, { state: 'du-lieu', data, actions: emptyProductActions, onBack: noop }));
+  expect(render()).not.toContain(m.written); expect(render()).toContain(m.whyWrong); expect(render()).toContain(m.correctStep);
+  data.written = '  ';
+  expect(render()).not.toContain(m.written);
+});
+
 it('cannot display photo correctness until review_ack and invalidates it after editing', () => {
   let session = graded([line(0, 'Đồ thị có 2 đỉnh.')]);
   const html = () => renderToStaticMarkup(createElement(WorkFlowScreen, { session, busy: false, onEvent: noop, onBack: noop }));

@@ -62,7 +62,7 @@ export function ResultScreen({ state, data, actions, onBack, pages = [], graph, 
       <p className="work-text">{data.message}</p></div></div>
     {data.verdict === 'sai' && <>
       <section className="fix" aria-label={r.fix}>
-        <div className="row"><span>{workVi.written}</span><span className="math work-text">{data.written || data.readingCheck?.shownText || data.message}</span></div>
+        {(data.written?.trim() || data.readingCheck?.shownText?.trim()) && <div className="row"><span>{workVi.written}</span><span className="math work-text">{data.written?.trim() || data.readingCheck?.shownText}</span></div>}
         <div className="row"><span>{workVi.whyWrong}</span><span className="work-text">{data.reason}</span></div>
         <div className="row"><span>{workVi.correctStep}</span><span className="math work-text">{data.correction || workVi.correctionUnavailable}</span></div>
       </section>

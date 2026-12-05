@@ -13,22 +13,32 @@
 .problem-crop { display: block; width: 100%; max-height: 260px; }
 .photo-confirm-actions { display: grid; gap: 8px; width: 100%; }
 @media (max-width: 380px) { .problem-comparison { grid-template-columns: 1fr; } }
-.entry-screen .content { display: flex; flex-direction: column; gap: 18px; }
-.entry-photos { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; }
-.entry-photo { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
-.entry-photo img { height: 210px; object-fit: contain; }
+.entry-screen { background: var(--background); }
+.entry-screen .sheet { background: var(--background); }
+.entry-screen .sheet-handle { flex-shrink: 0; margin-top: 10px; }
+.entry-screen .topbar { flex-shrink: 0; height: 46px; }
+.entry-screen .topbar h1 { font-size: 20px; font-weight: 700; }
+.entry-screen .lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.entry-screen .sheet-body { padding-top: 8px; }
+.entry-screen .problem-form textarea { min-height: 110px; border-radius: 14px; padding: 12px; resize: vertical; }
+.entry-screen .sticky-actions > .photo-confirm-actions { width: 100%; }
+.entry-screen .field-label { font-size: 13px; font-weight: 600; }
+.entry-photo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .entry-photo-actions { display: flex; justify-content: flex-end; }
 .entry-zoom { position: fixed; inset: 0; z-index: 100; overflow: auto; background: var(--surface); padding: 16px; }
 .entry-zoom > button { position: sticky; top: 0; }
 .entry-zoom img { display: block; min-width: 100%; max-width: none; }
-.entry-chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; }
+.entry-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 .entry-chips button { flex-shrink: 0; }
-.entry-chips .btn[aria-pressed=true],
-.entry-chips .btn[aria-pressed=true]:hover,
-.entry-chips .btn[aria-pressed=true]:active,
-.entry-chips .btn[aria-pressed=true]:focus {
+.entry-chips .chip { min-height: 40px; cursor: pointer; }
+.entry-chips .chip[aria-pressed=true],
+.entry-chips .chip[aria-pressed=true]:hover,
+.entry-chips .chip[aria-pressed=true]:active,
+.entry-chips .chip[aria-pressed=true]:focus {
   background: var(--foreground); color: var(--surface); border-color: var(--foreground); border-width: 3px;
 }
 .entry-task details > * { margin-top: 12px; }
+.entry-task details > summary { margin-top: 0; cursor: pointer; }
+.entry-graph-tools > summary, .entry-photo-tools > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-size: 14px; }
 .entry-error pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .entry-error mark { background: #ffe0df; color: #8c1a12; text-decoration: underline wavy; }

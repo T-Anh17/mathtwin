@@ -210,7 +210,7 @@ describe('4.1 routing and isolation', () => {
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
     expect(app).not.toMatch(/sample-data|work-sample/);
     expect(app).toContain('store.get(item.id)'); expect(app).toContain('store.remove(item.id)');
-    for (const screen of ['App.tsx', 'HomeScreen.tsx', 'SecondaryScreens.tsx', 'SessionScreen.tsx']) {
+    for (const screen of ['App.tsx', 'CameraScreen.tsx', 'SecondaryScreens.tsx', 'SessionScreen.tsx']) {
       expect(readFileSync(new URL(`../src/${screen}`, import.meta.url), 'utf8')).not.toMatch(/from ['"].*sample/);
     }
   });

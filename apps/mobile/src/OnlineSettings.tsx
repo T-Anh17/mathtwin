@@ -18,7 +18,7 @@ export function OnlineSettings({ access, preview = false, disabled = false }: { 
   };
   const save = async (consent: boolean) => { await access.saveKey(key, consent); setKey(''); setMessage(m.saved); };
   const blocked = disabled || working || !state.loaded;
-  return <section className="card online-settings" aria-label={m.title}>
+  return <section className="settings-section online-settings" aria-label={m.title}>
     <h2 className="section-title">{m.title}</h2>
     <p role="status">{state.connected ? m.connected : m.disconnected}</p>
     {preview && <p className="text-xs muted">{m.preview}</p>}

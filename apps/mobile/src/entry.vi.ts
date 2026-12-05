@@ -1,7 +1,9 @@
 import type { Task } from '@mathtwin/core';
 
 export const entryVi = {
-  title: 'Nhập đề', edges: 'Các cạnh', hint: 'Ví dụ: AB 3, BC 4, AC 5. Đỉnh cô lập: đỉnh: E. Tên cạnh: @a: AB 3.',
+  title: 'Gõ đề', edges: 'Các cạnh', hint: 'Ví dụ: AB 3, BC 4, AC 5. Đỉnh cô lập: đỉnh: E. Tên cạnh: @a: AB 3.',
+  photoHint: 'Nhìn ảnh phía trên, gõ mỗi cạnh một cụm.', manualHint: 'Gõ mỗi cạnh một cụm, rồi chọn đề hỏi gì.',
+  question: 'Đề hỏi', moreTasks: 'Thêm…', previewGraph: 'Xem đồ thị vừa nhập',
   edit: 'Sửa trên hình', graph: 'Đồ thị vừa nhập', solve: 'Giải', editProblem: 'Sửa đề',
   changePhoto: 'Đổi ảnh', rotate: 'Xoay', close: 'Đóng ảnh', zoom: 'Phóng to ảnh đề',
   more: 'Tùy chọn khác', format: 'Hình thức câu hỏi', optional: 'Không chỉ định', all: 'Tất cả đỉnh',

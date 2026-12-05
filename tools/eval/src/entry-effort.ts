@@ -5,6 +5,9 @@ import { parseEdgeText } from '../../../apps/mobile/src/flow/edge-text.js';
 import { figureEffort } from './figure-effort.js';
 import type { FigureAnnotation } from './figure-geometry.js';
 import { loadCases } from './dataset.js';
+import { autoSolveDecision } from '../../../apps/mobile/src/flow/auto-solve.js';
+import { cameraPreviewReaders } from '../../../apps/mobile/src/preview-readers.js';
+import type { ReadOutcome } from '@mathtwin/reader';
 
 const atom = (value: string) => /^[\p{L}_][\p{L}\p{M}\p{N}_'′]*$/u.test(value) ? value : JSON.stringify(value);
 const weight = (value: number): string => [String(value), value.toExponential().replace('e+', 'e')].sort((a, b) => a.length - b.length)[0]!;
@@ -29,6 +32,7 @@ export interface FormEffort { oldForm: number; newTaps: number; extraCharacters:
 /** Old: open+choose each select, one operation per typed field, and final confirmation. */
 export function formEffort(task: Task, format: ProblemSpec['questionFormat']): FormEffort {
   let oldForm = 3, newTaps = 2, extraCharacters = 0; // task selection and solve/confirm
+  if (['elements', 'path', 'connectivity', 'postman', 'degree_sequence', 'statements'].includes(task.type)) newTaps++; // Thêm…
   const field = (id: string | undefined) => { if (id) { oldForm++; newTaps++; } };
   switch (task.type) {
     case 'path': case 'shortest_path': field(task.from); field(task.to); break;
@@ -50,7 +54,7 @@ export function formEffort(task: Task, format: ProblemSpec['questionFormat']): F
       if (!task.simple) { oldForm++; newTaps++; }
       break;
     case 'statements':
-      newTaps++; // open other options
+      // Thêm… was counted above; the selected advanced task opens its fields automatically.
       for (const item of task.items) {
         // Shared StatementForm: Add, id, text, check dropdown, then its fields.
         oldForm += 5; newTaps += 3;
@@ -86,7 +90,19 @@ export function statistics(values: number[]) {
     median: (sorted[Math.floor((n - 1) / 2)]! + sorted[Math.floor(n / 2)]!) / 2, max: sorted[n - 1]! } : null;
 }
 
+/** Counts from the camera, using the same routing decision as the application. */
+export function photoEntryEffort(outcome: ReadOutcome) {
+  const decision = autoSolveDecision(outcome);
+  if (decision.kind === 'manual') return { route: decision.kind, taps: null };
+  if (decision.kind === 'solve') return { route: decision.kind, taps: 1 };
+  const task = decision.spec.task;
+  const missing = task.type === 'shortest_path' || task.type === 'path' ? Number(!task.from) + Number(!task.to)
+    : task.type === 'postman' ? Number(!task.start) : 0;
+  return { route: decision.kind, taps: 3 + missing }; // capture, choose task, solve (+ any missing parameters)
+}
+
 export async function evaluateEntryEffort(root: string, date: string): Promise<string> {
+  const photo = await Promise.all(['ok', 'hoi'].map(async (state) => ({ state, ...photoEntryEffort(await cameraPreviewReaders(state).problem([])) })));
   const coreDirectory = join(root, 'testdata/core');
   const core = await Promise.all((await readdir(coreDirectory, { withFileTypes: true })).filter((e) => e.isDirectory()).map(async (entry) => ({
     id: entry.name, spec: JSON.parse(await readFile(join(coreDirectory, entry.name, 'spec.json'), 'utf8')) as ProblemSpec,
@@ -102,9 +118,11 @@ export async function evaluateEntryEffort(root: string, date: string): Promise<s
       newTotal: text.length + form.newTaps, extraCharacters: form.extraCharacters };
   });
   const md = [`# Công nhập đề — ${date}`, '',
+    'Luồng ảnh giai đoạn 10 (đếm từ máy ảnh, không tính mở app/quyền camera hệ thống):', '',
+    ...photo.map((row) => `- ${row.route}: **${row.taps} chạm** (${row.state === 'ok' ? 'chụp → lời giải' : 'chụp → chọn dạng bài → Giải; từ/đến đã đọc được'}).`), '',
     `Đủ ${core.length} bài core và ${synthetic.length} ảnh synthetic-fig thuộc split test có figure.json; không giới hạn, không lọc theo độ dễ. Đếm từng ảnh (có các biến thể cùng đồ thị).`, '',
     'Cũ: manualOps nguyên hàm figureEffort (đặt đỉnh, ô gõ nhãn khi không tự đặt A… liên tiếp, cạnh, ô gõ trọng số/tên), cộng form cũ: mở/chọn dạng bài = 2, mỗi ô tham số đã điền = 1, mở/chọn tùy chọn khác mặc định = 2, xác nhận = 1. Không tính thao tác soát ảnh hay sửa lỗi.',
-    'Mới: ký tự UTF-16 của cách viết ngắn nhất theo cú pháp đã hỗ trợ (AB, v1-v2, @tên:, trọng số số thường hoặc khoa học ngắn hơn, đỉnh:E; dấu ; phân cách một ký tự), cộng các chạm chọn dạng bài, chip, tùy chọn khác và Giải. Mặc định Euler bất kỳ, Hamilton chu trình, TSP cả hai, tự luận. Tham số tùy chọn chỉ chạm khi đề chỉ định. Không tính bàn phím tự sửa hay lỗi gõ.',
+    'Gõ tay: ký tự UTF-16 của cách viết ngắn nhất theo cú pháp đã hỗ trợ (AB, v1-v2, @tên:, trọng số số thường hoặc khoa học ngắn hơn, đỉnh:E; dấu ; phân cách một ký tự), cộng các chạm chọn dạng bài, chip, tùy chọn khác và Giải. Tính thêm một chạm Thêm… với dạng bài ngoài năm chip phổ biến. Mặc định Euler bất kỳ, Hamilton chu trình, TSP cả hai, tự luận. Tham số tùy chọn chỉ chạm khi đề chỉ định. Không tính bàn phím tự sửa hay lỗi gõ. Nếu ask_task thiếu đỉnh đầu/cuối thì cộng thêm chạm chọn tham số; không gộp với ca 3 chạm ở trên.',
     'Hai thang đo khác đơn vị: một ô gõ ở cũ so với từng ký tự ở mới; không diễn giải tỉ lệ là tốc độ hay mức tiết kiệm. Dãy bậc/nhận định vẫn cần gõ ngoài ô cạnh: báo riêng ký tự bổ sung, chưa cộng vào tổng mới theo định nghĩa lô. Nhận định dùng chung StatementForm; tính cả chạm vào ô tham số. Không có đo thời gian người dùng.', '',
     '| Tập / số đỉnh | Số bài | Cũ TB / trung vị / max | Ký tự cạnh TB / trung vị / max | Chạm mới TB / trung vị / max | Tổng mới TB / trung vị / max | Ký tự bổ sung TB / trung vị / max |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];
@@ -118,6 +136,6 @@ export async function evaluateEntryEffort(root: string, date: string): Promise<s
   await mkdir(join(root, 'reports'), { recursive: true });
   const base = join(root, 'reports', `nhap-de-${date}`);
   await writeFile(`${base}.md`, md.join('\n') + '\n');
-  await writeFile(`${base}.json`, JSON.stringify({ date, core: core.length, synthetic: synthetic.length, rows }, null, 2) + '\n');
+  await writeFile(`${base}.json`, JSON.stringify({ date, photo, core: core.length, synthetic: synthetic.length, rows }, null, 2) + '\n');
   return `${base}.md`;
 }

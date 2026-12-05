@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMemoryData, createMemoryStorage } from '../src/storage/memory.js';
 import { createSession, sessionReducer } from '../src/flow/sessionReducer.js';
 import { historyItem } from '../src/flow/history.js';
-import { HomeScreen } from '../src/HomeScreen.js';
+import { HistoryRows } from '../src/product-ui.js';
 import { HistoryScreen } from '../src/SecondaryScreens.js';
 import { emptyProductActions } from '../src/sample-data.js';
 import type { Stage } from '../src/flow/types.js';
@@ -94,8 +94,7 @@ describe('4.1 local session/photo lifecycle', () => {
     await store.sessions.put(s);
     const rows = (await store.sessions.list()).map(historyItem);
     expect(rows[0]?.title).toBe('Đề mới · Chờ nhập đề'); expect(rows[0]?.meta).toContain('18/11/26');
-    const home = renderToStaticMarkup(createElement(HomeScreen, { state: 'du-lieu', history: rows,
-      actions: emptyProductActions, onPhotos: () => {}, onNavigate: () => {}, onOpenHistory: () => {} }));
+    const home = renderToStaticMarkup(createElement(HistoryRows, { rows, onOpen: () => {} }));
     const history = renderToStaticMarkup(createElement(HistoryScreen, { history: rows, onNavigate: () => {}, onOpenHistory: () => {}, onRemove: () => {} }));
     expect(home).toContain(rows[0]!.title); expect(history).toContain(rows[0]!.meta);
     expect(history).toContain('aria-label="Xóa phiên: Đề mới');

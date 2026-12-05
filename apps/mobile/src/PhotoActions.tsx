@@ -3,9 +3,9 @@ import { Capacitor } from '@capacitor/core';
 import { Camera, ImageUp } from 'lucide-react';
 import { captureImage, fileDataUrl } from './capture.js';
 
-export function PhotoActions({ captureLabel, uploadLabel, onPhotos, disabled, hero = false }: {
+export function PhotoActions({ captureLabel, uploadLabel, onPhotos, disabled }: {
   captureLabel: string; uploadLabel: string; onPhotos: (loaders: (() => Promise<string>)[]) => void;
-  disabled: boolean; hero?: boolean;
+  disabled: boolean;
 }) {
   const cameraInput = useRef<HTMLInputElement>(null), filesInput = useRef<HTMLInputElement>(null);
   const select = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -16,7 +16,7 @@ export function PhotoActions({ captureLabel, uploadLabel, onPhotos, disabled, he
   return <>
     <input ref={cameraInput} type="file" accept="image/jpeg,image/png" capture="environment" hidden onChange={select}/>
     <input ref={filesInput} type="file" accept="image/jpeg,image/png" multiple hidden onChange={select}/>
-    <button className={`btn ${hero ? 'btn-hero' : 'btn-primary'} btn-block`} disabled={disabled} onClick={() => {
+    <button className="btn btn-primary btn-block" disabled={disabled} onClick={() => {
       if (Capacitor.isNativePlatform()) onPhotos([captureImage]); else cameraInput.current?.click();
     }}><Camera/>{captureLabel}</button>
     <button className="btn btn-outline btn-block" disabled={disabled} onClick={() => filesInput.current?.click()}><ImageUp/>{uploadLabel}</button>

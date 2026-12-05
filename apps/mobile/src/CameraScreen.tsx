@@ -8,6 +8,7 @@ import type { CaptureMethod } from './flow/types.js';
 import type { Tab } from './product-types.js';
 import samplePhoto from './assets/de-bai.png';
 import workPhoto from './assets/bai-lam.png';
+import { capturePreviewWork, previewWorkImage, previewWorkVariant } from './preview-work.js';
 import './camera.css';
 
 export interface CameraProps {
@@ -37,10 +38,12 @@ export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, on
     return () => { mounted = false; cleanup(); camera.current = null; };
   }, []);
   const sample = preview && state === 'fallback';
-  const sampleImage = workMode ? workPhoto : samplePhoto;
+  const variant = previewWorkVariant(typeof window === 'undefined' ? '' : window.location?.search ?? '');
+  const sampleImage = workMode && preview ? previewWorkImage(variant) : workMode ? workPhoto : samplePhoto;
   const takePhoto = () => {
     if (sample) {
       onPhotos([async () => {
+        if (workMode) return capturePreviewWork(variant);
         const response = await fetch(sampleImage);
         if (!response.ok) throw { code: 'image_invalid' };
         return blobDataUrl(await response.blob());

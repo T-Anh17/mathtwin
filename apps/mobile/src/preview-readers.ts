@@ -3,6 +3,8 @@ import type { ReadDraft } from '@mathtwin/reader';
 import type { Readers } from './flow/reading.js';
 import { workVi } from './work.vi.js';
 import { autoSolveVi } from './auto-solve.vi.js';
+import { previewWorkLines } from './preview-work.js';
+import type { PreviewWork } from './preview-work.js';
 
 /** Explicitly labelled web preview only, never selected on Android. */
 export function previewReaders(): Readers {
@@ -21,13 +23,14 @@ export function previewReaders(): Readers {
 }
 
 /** Matches assets/de-bai.png, copied from the synthetic Dijkstra question (no student work). */
-export function cameraPreviewReaders(state = 'ok'): Readers {
+export function cameraPreviewReaders(state = 'ok', work: PreviewWork = 'sai'): Readers {
   const draft: ReadDraft = { representation: 'figure', directed: false,
     vertices: [ ['A', 500, 340], ['B', 720, 560], ['C', 500, 780], ['D', 280, 560] ].map(([label, x, y]) => ({
       label: String(label), conf: 1, box: [(Number(x) - 20), (Number(y) - 20) / .9, (Number(x) + 20), (Number(y) + 20) / .9],
     })),
     edges: [ ['A', 'B', 1], ['A', 'C', 1], ['B', 'D', 3], ['C', 'D', 3] ].map(([u, v, w]) => ({
-      u: String(u), v: String(v), w: Number(w), wAlternatives: [], name: null, conf: 1,
+      u: String(u), v: String(v), w: Number(w), wAlternatives: state === 'chua-chac' && u === 'B' ? [5] : [],
+      name: null, conf: 1, wConf: state === 'chua-chac' && u === 'B' ? .6 : 1,
     })), statedFacts: { vertexCount: 4, edgeCount: 4, weightUnit: null }, unreadable: [],
     question: { rawText: autoSolveVi.sampleQuestion, format: 'tu_luan',
       task: { type: 'shortest_path', from: 'A', to: 'D' }, options: [], conf: state === 'hoi' ? .6 : 1 } };
@@ -40,6 +43,9 @@ export function cameraPreviewReaders(state = 'ok'): Readers {
     }); signal?.throwIfAborted();
   };
   return { ...previewReaders(), onlineProblem: () => state !== 'mang', onlineReason: () => state === 'mang' ? 'offline' : undefined,
+    text: { engine: 'preview:fake', wholePage: true, readLines: async (_images, signal) => {
+      await pause(signal); return { lines: previewWorkLines(work), usage: { engine: 'preview:fake', passes: 1, latencyMs: 0 } };
+    } },
     problem: async (_photos, signal) => {
       await pause(signal); return { ...normalizeDraft(draft), drafts: [structuredClone(draft)],
         usage: { engine: 'preview:fake', passes: 1, latencyMs: 0 } };

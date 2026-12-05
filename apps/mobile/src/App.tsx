@@ -21,6 +21,8 @@ import type { SessionStore, PhotoStore, StorageUsage } from './flow/store.js';
 import type { Readers } from './flow/reading.js';
 import { nativeProblemReaders } from './problem-readers.js';
 import { previewReaders, cameraPreviewReaders } from './preview-readers.js';
+import { previewWorkVariant } from './preview-work.js';
+import { cameraVi } from './camera.vi.js';
 import type { HistoryItem, ReaderStatus, Tab } from './product-types.js';
 import manifest from '../../../tools/models/manifest.json';
 import { preferredHandwritingModel } from './handwriting-model.js';
@@ -47,7 +49,10 @@ export function App({ sessionStore, photoStore, readers: injectedReaders, online
       const { models } = await mobile.models();
       return preferredHandwritingModel(models) === 'h2' && models.some((model) => model.model === 'h2' && model.ready);
     }));
-  const [previewCameraReaders] = useState(() => cameraPreviewReaders(typeof window === 'undefined' ? 'ok' : new URLSearchParams(window.location?.search).get('tt') ?? 'ok'));
+  const [previewCameraReaders] = useState(() => {
+    const search = typeof window === 'undefined' ? '' : window.location?.search ?? '';
+    return cameraPreviewReaders(new URLSearchParams(search).get('tt') ?? 'ok', previewWorkVariant(search));
+  });
   // Labelled web demonstration only; real configured keys always use the online gate.
   const readers = injectedReaders ?? (preview && !injectedOnlineAccess && !online.hasKey ? previewCameraReaders : defaultReaders);
   const [page, setPage] = useState<Page>('home');
@@ -143,6 +148,7 @@ export function App({ sessionStore, photoStore, readers: injectedReaders, online
   });
   const navigate = (tab: Tab) => { setResumeFromSettings(false); setPage(tab); };
   return <div className={`product-app${page === 'home' ? ' camera-app' : ''}`} aria-busy={busy}>
+    {readers === previewCameraReaders && <span className="preview-badge" role="status">{cameraVi.preview}</span>}
     {error && <div className="card" role="alert">{sessionVi.storageError}<button className="btn btn-outline" disabled={busy} onClick={() => void run(refresh)}>{sessionVi.retry}</button></div>}
     {page === 'home' && <CameraScreen preview={preview} busy={busy} error={photoError}
       onManualInput={startManual} onPhotos={startPhotos} onNavigate={navigate}/>}

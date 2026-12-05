@@ -19,7 +19,7 @@ export function EntryTaskForm({ spec, reviewed, onChange }: {
   const update = (next: Task) => onChange({ ...spec, task: next,
     uncertain: (spec.uncertain ?? []).filter((u) => !u.item.startsWith('task.')) });
   const choices = <T extends string>(label: string, values: readonly T[], selected: string, name: (v: T) => string, choose: (v: T) => void) =>
-    <div role="group" aria-label={label} className="entry-chips">{values.map((value) => <button type="button" className="btn btn-outline" key={value}
+    <div role="group" aria-label={label} className="entry-chips">{values.map((value) => <button type="button" className="chip" key={value}
       aria-pressed={selected === value} onClick={() => choose(value)}>{name(value)}</button>)}</div>;
   const taskButtons = (types: Task['type'][]) => choices(problemVi.task, types, reviewed ? task.type : '', (v) => m.tasks[v], (v) => update(defaultTask(v)));
   const field = (key: 'from' | 'to' | 'start' | 'end', required = false) => {
@@ -30,12 +30,15 @@ export function EntryTaskForm({ spec, reviewed, onChange }: {
       update(next as unknown as Task);
     };
     return <div><span>{problemVi[key]}</span><div role="group" aria-label={problemVi[key]} className="entry-chips">
-      {!required && <button className="btn btn-outline" aria-pressed={!selected} onClick={() => set('')}>{m.optional}</button>}
-      {spec.graph.vertices.map((v) => <button className="btn btn-outline" key={v.id} aria-pressed={selected === v.id} onClick={() => set(v.id)}>{v.label}</button>)}
+      {!required && <button className="chip" aria-pressed={!selected} onClick={() => set('')}>{m.optional}</button>}
+      {spec.graph.vertices.map((v) => <button className="chip" key={v.id} aria-pressed={selected === v.id} onClick={() => set(v.id)}>{v.label}</button>)}
     </div></div>;
   };
   return <div className="problem-form entry-task">
-    <span>{problemVi.task}</span>{taskButtons(['elements', 'degree', 'path', 'connectivity', 'euler', 'hamilton', 'shortest_path', 'tsp', 'postman'])}
+    <span className="field-label">{m.question}</span>{taskButtons(['shortest_path', 'euler', 'hamilton', 'degree', 'tsp'])}
+    <details open={reviewed && ['elements', 'path', 'connectivity', 'postman', 'degree_sequence', 'statements'].includes(task.type) ? true : undefined}>
+      <summary className="chip">{m.moreTasks}</summary>{taskButtons(['elements', 'path', 'connectivity', 'postman', 'degree_sequence', 'statements'])}
+    </details>
     {reviewed && <>
       {(task.type === 'path' || task.type === 'shortest_path') && <>{field('from', true)}{field('to', true)}</>}
       {['euler', 'hamilton', 'tsp', 'postman'].includes(task.type) && field('start', task.type === 'postman')}
@@ -51,15 +54,14 @@ export function EntryTaskForm({ spec, reviewed, onChange }: {
       {task.type === 'tsp' && choices(problemVi.method, ['nearest_neighbor', 'optimal', 'both'] as const,
         task.method, (v) => problemVi[v], (method) => update({ ...task, method }))}
       {task.type === 'degree' && <div><span>{m.degreeVertices}</span><div role="group" aria-label={m.degreeVertices} className="entry-chips">
-        <button className="btn btn-outline" aria-pressed={!task.vertices?.length} onClick={() => update({ type: 'degree' })}>{m.all}</button>
-        {spec.graph.vertices.map((v) => <button className="btn btn-outline" key={v.id} aria-pressed={task.vertices?.includes(v.id) ?? false} onClick={() => {
+        <button className="chip" aria-pressed={!task.vertices?.length} onClick={() => update({ type: 'degree' })}>{m.all}</button>
+        {spec.graph.vertices.map((v) => <button className="chip" key={v.id} aria-pressed={task.vertices?.includes(v.id) ?? false} onClick={() => {
           const vertices = task.vertices?.includes(v.id) ? task.vertices.filter((id) => id !== v.id) : [...(task.vertices ?? []), v.id];
           update({ type: 'degree', ...(vertices.length ? { vertices } : {}) });
         }}>{v.label}</button>)}
       </div></div>}
     </>}
     <details open={reviewed && ['degree_sequence', 'statements'].includes(task.type) ? true : undefined}><summary>{m.more}</summary>
-      {taskButtons(['degree_sequence', 'statements'])}
       {reviewed && task.type === 'degree_sequence' && <>
         <DegreeSequenceInput task={task} onChange={update}/>
         <label><input type="checkbox" checked={task.simple} onChange={(e) => update({ ...task, simple: e.target.checked })}/>{problemVi.simple}</label>
