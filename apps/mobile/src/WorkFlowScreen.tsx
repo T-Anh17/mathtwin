@@ -5,11 +5,10 @@ import type { WorkBox } from '@mathtwin/work';
 import { fileDataUrl, savePhoto, isAborted } from './capture.js';
 import { decodeImage, rotateImageDataUrl } from './images.js';
 import { Topbar } from './product-ui.js';
-import { PhotoActions } from './PhotoActions.js';
 import { WorkScreen } from './WorkScreen.js';
 import { ResultScreen } from './ResultScreen.js';
 import { SolutionScreen } from './SolutionScreen.js';
-import { resultView } from './flow/view.js';
+import { resultView, workResultSteps } from './flow/view.js';
 import { sessionGraphLayout, solutionGraph } from './flow/graph.js';
 import type { WorkQuestion } from '@mathtwin/work';
 import type { ProductActions } from './product-types.js';
@@ -27,6 +26,9 @@ import type { Session, SessionEvent } from './flow/types.js';
 import './work.css';
 import { ReaderNotice } from './ReaderNotice.js';
 import { CameraScreen } from './CameraScreen.js';
+import { WorkSheet } from './WorkSheet.js';
+import { LoaderCircle } from 'lucide-react';
+import './photo-solve.css';
 
 function blobOf(data: string): Blob {
   const [header, body] = data.split(',');
@@ -131,7 +133,7 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
       if (manualPage !== null) { await onEvent({ type: 'work_manual_page', page: manualPage, lines }); setManualPage(null); }
       else { await onEvent({ type: 'manual_work', lines }); setManual(false); setReviewing(false); }
     })}>{m.submit}</button>{alert}</div></div>;
-  if (s.stage === 'result' && s.spec && s.solution && !reviewing) {
+  if (s.stage === 'result' && s.spec && s.solution && !reviewing && s.workGrade?.result.verdict !== 'CAN_XAC_NHAN' && !s.workGrade?.questions.length) {
     const data = resultView(s);
     const edit = () => { setResultQuestion(data.verdict === 'sai' ? data.readingCheck : data.verdict === 'can_xac_nhan' ? data.question : undefined); setReviewing(true); };
     const addPage = () => void action(async () => { await onEvent({ type: 'work_capture_photos', photos: s.workPhotos }); });
@@ -140,14 +142,18 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
       onCapture: addPage, onRegrade: edit, onDownloadReader: () => onSettings?.(), onChooseOption: () => {}, onOtherNumber: edit,
       onSkip: edit, onConfirm: edit, onHint: () => {}, onViewPage: edit, onCancel: back };
     const layout = sessionGraphLayout(s);
-    const common = { actions, onBack: back, pages: photos, busy: busy || working, graph: solutionGraph(s.spec, s.solution),
+    const common = { actions, onBack: back, pages: photos, notice: <>{banner}{alert}</>, steps: workResultSteps(s), busy: busy || working, graph: solutionGraph(s.spec, s.solution),
       ...(layout ? { layout } : {}) };
-    return <div data-stage={s.stage}>{banner}{alert}{data.verdict === 'dung' ? <ResultScreen {...common} state="rong" data={data}/>
+    return <div data-stage={s.stage}>{data.verdict === 'dung' ? <ResultScreen {...common} state="rong" data={data}/>
       : data.verdict === 'khong_du_can_cu' ? <ResultScreen {...common} state="loi" data={data}/>
         : <ResultScreen {...common} state="du-lieu" data={data}/>}</div>;
   }
-  if (s.spec && s.workGrade && ['work_review', 'result'].includes(s.stage)) return <div data-stage={s.stage}>{banner}{alert}
-    <WorkScreen spec={s.spec} initialLines={s.workLines} grade={s.workGrade} pages={photos} busy={busy || working}
+  if (s.spec && s.workGrade && ['work_review', 'result'].includes(s.stage)) return <div data-stage={s.stage}>
+    <WorkScreen autoReview spec={s.spec} initialLines={s.workLines} grade={s.workGrade} pages={photos} busy={busy || working}
+      notice={<>{banner}{alert}</>}
+      tools={<div className="work-buttons"><button className="btn btn-outline" disabled={busy || working} onClick={() => void action(async () => {
+        await onEvent({ type: 'work_capture_photos', photos: s.workPhotos });
+      })}>{m.addPage}</button><button className="btn btn-outline" disabled={busy || working} onClick={switchManual}>{m.manual}</button></div>}
       onBack={reviewing && s.stage === 'result' ? () => setReviewing(false) : back}
       {...(resultQuestion ? { initialQuestion: resultQuestion } : {})}
       onResult={() => { setResultQuestion(undefined); setReviewing(false); }}
@@ -156,58 +162,47 @@ export function WorkFlowScreen({ session: s, busy, photoStore, readers, readerRe
       onRestore={(line) => void action(async () => { await onEvent({ type: 'work_restore', line }); })}
       {...(s.workSource === 'photo' ? { onAcknowledge: () => void action(async () => { await onEvent({ type: 'review_ack' }); }) } : {})}
       onAnswers={(answers) => void action(async () => { await onEvent({ type: 'work_answers', answers }); })}/>
-    <div className="work-tools"><button className="btn btn-outline" disabled={busy || working} onClick={() => void action(async () => {
-      await onEvent({ type: 'work_capture_photos', photos: s.workPhotos });
-    })}>{m.add}</button><button className="btn btn-outline" onClick={switchManual}>{m.manual}</button></div>
   </div>;
-  if (s.stage === 'work_capture' && !s.workPhotos.length) return <CameraScreen preview={preview} busy={busy || working} workMode
+  if (s.stage === 'work_capture') return <CameraScreen preview={preview} busy={busy || working} workMode
     {...(!readerReady ? { notice: <>{m.missingReader}<button className="btn btn-outline" disabled={busy || working} onClick={onSettings}>{problemVi.settings}</button></> } : {})}
     {...(error ? { error } : {})} onBack={back} onNavigate={() => onSettings?.()} onManualInput={switchManual}
     {...(s.problemPhotos.length === 1 ? { onSamePhoto: () => void action(async () => { await onEvent({ type: 'work_same_photo' }); }) } : {})}
+    pageCount={s.workPhotos.length} readDisabled={!readerReady}
+    onReadWork={() => void action(async () => { await onEvent({ type: 'work_photos', photos: s.workPhotos }); })}
+    workPages={<div className="cam-page-list">{s.workPhotos.map((ref, index) => <div className="cam-page" key={ref.id}>
+      {photos[index] && <img src={photos[index].image} alt={m.page(index)}/>}<span>{m.page(index)}</span><div className="work-buttons">
+        <button className="btn btn-outline" disabled={busy || working} onClick={() => void action(() => rotate(index))}>{m.rotate}</button>
+        <button className="btn btn-outline" disabled={busy || working} onClick={() => editPages(index)}>{m.remove}</button>
+        <button className="btn btn-outline" aria-label={m.up} disabled={!index || busy || working} onClick={() => editPages(index, index - 1)}>↑</button>
+        <button className="btn btn-outline" aria-label={m.down} disabled={index === s.workPhotos.length - 1 || busy || working} onClick={() => editPages(index, index + 1)}>↓</button>
+      </div></div>)}</div>}
     onPhotos={(loaders) => void action(async () => {
       let refs = s.workPhotos;
       for (const load of loaders) refs = await add(await load(), refs);
-      if (refs.length) await onEvent({ type: 'work_photos', photos: refs });
     })}/>;
   const unresolved = s.workPages?.find((p) => p.needsRegion && p.inspected);
   const failed = s.workPages?.find((p) => p.failed);
-  return <div className="screen" data-stage={s.stage}><Topbar title={solutionVi.photoDestination} onBack={back}/><div className="content">{banner}
+  return <div data-stage={s.stage}><WorkSheet pages={photos} page={working ? page : unresolved?.page ?? failed?.page ?? page}
+    title={working ? m.readingTitle(page, s.workPhotos.length) : solutionVi.photoDestination} onBack={back} reading={working}
+    footer={<button className="btn btn-outline btn-block work-manual-button" disabled={busy} onClick={switchManual}>{m.manual}</button>}>
+    {banner}
     {!readerReady && <div className="card"><p>{m.missingReader}</p><button className="btn btn-outline" onClick={onSettings}>{problemVi.settings}</button></div>}
-    {s.stage === 'work_reading' ? <div className="card">
-      {working ? <><p role="status">{m.progress(page, s.workPhotos.length)}</p>
-        <progress aria-label={m.read} max={s.workPhotos.length} value={s.workPages?.length ?? 0}/>
-        <button className="btn btn-outline" onClick={() => { controller.current?.abort(); setError(settingsVi.cancelled); setWorking(false); }}>{m.cancel}</button></>
-        : failed ? <WorkPageFailure page={failed.page} busy={busy} onRetry={() => setAttempt((v) => v + 1)} onManual={() => { setText(''); setManualPage(failed.page); }}/>
-        : unresolved && photos[unresolved.page] ? <RegionPicker key={unresolved.page} photo={photos[unresolved.page]!} {...(unresolved.suggestedRegion ? { suggestedRegion: unresolved.suggestedRegion } : {})} busy={busy} onDone={(region) => void action(async () => {
-          if (!readers || !s.spec) return;
-          const abort = new AbortController(); controller.current = abort;
-          const reading = await readWorkRegion(await load(unresolved.page), unresolved, region, readers.text, sessionVocabulary(s, s.spec), abort.signal);
-          await onEvent({ type: 'work_page', reading });
-          if (s.workPages?.length === s.workPhotos.length && !s.workPages.some((p) => p.page !== reading.page && p.needsRegion))
-            await onEvent({ type: 'work_read', lines: [], ms: 0 });
-        })}/>
-        : <button className="btn btn-primary" disabled={!readerReady || busy} onClick={() => setAttempt((v) => v + 1)}>{m.resume}</button>}
-    </div> : <>
-      {photos.map((photo, index) => <div className="card" key={s.workPhotos[index]?.id ?? index}>
-        <img src={photo.image} alt={m.page(index)} style={{ width: '100%' }}/><div className="work-buttons">
-          <button className="btn btn-outline" disabled={busy || working} onClick={() => void action(() => rotate(index))}>{m.rotate}</button>
-          <button className="btn btn-outline" disabled={busy || working} onClick={() => editPages(index)}>{m.remove}</button>
-          <button className="btn btn-outline" aria-label={m.up} disabled={!index || busy || working} onClick={() => editPages(index, index - 1)}>↑</button>
-          <button className="btn btn-outline" aria-label={m.down} disabled={index === photos.length - 1 || busy || working} onClick={() => editPages(index, index + 1)}>↓</button>
-        </div></div>)}
-      <PhotoActions captureLabel={s.workPhotos.length ? m.add : solutionVi.photo} uploadLabel={m.choose} disabled={busy || working}
-        onPhotos={(loaders) => void action(async () => {
-          let refs = s.workPhotos;
-          for (const load of loaders) refs = await add(await load(), refs);
-          if (s.quickPhoto && !s.workPhotos.length && refs.length)
-            await onEvent({ type: 'work_photos', photos: refs });
-        })}/>
-      {(!s.quickPhoto || s.workPhotos.length > 0) && <button className="btn btn-primary btn-block" disabled={!s.workPhotos.length || !readerReady || busy || working} onClick={() => void action(async () => {
-        await onEvent({ type: 'work_photos', photos: s.workPhotos });
-      })}>{m.read}</button>}
-    </>}{alert}{error && onSettings && <button className="btn btn-outline btn-block" disabled={working || busy} onClick={onSettings}>{problemVi.settings}</button>}
-    <button className="btn btn-outline btn-block" disabled={busy} onClick={switchManual}>{m.manual}</button>
-  </div></div>;
+    {working ? <><div className="read-row" role="status"><span className="spinner"><LoaderCircle aria-hidden="true"/></span><p>{m.readingImage}</p></div>
+      <progress aria-label={m.read} max={s.workPhotos.length} value={s.workPages?.filter((p) => p.inspected).length ?? 0}/>
+      <div className="read-steps" aria-label={m.readingSteps}><i className="now"/><i/><i/></div>
+      <button className="btn btn-outline" onClick={() => { controller.current?.abort(); setError(settingsVi.cancelled); setWorking(false); }}>{m.cancel}</button></>
+      : failed ? <WorkPageFailure page={failed.page} busy={busy} onRetry={() => setAttempt((v) => v + 1)} onManual={() => { setText(''); setManualPage(failed.page); }}/>
+      : unresolved && photos[unresolved.page] ? <RegionPicker key={unresolved.page} photo={photos[unresolved.page]!} {...(unresolved.suggestedRegion ? { suggestedRegion: unresolved.suggestedRegion } : {})} busy={busy} onDone={(region) => void action(async () => {
+        if (!readers || !s.spec) return;
+        const abort = new AbortController(); controller.current = abort;
+        const reading = await readWorkRegion(await load(unresolved.page), unresolved, region, readers.text, sessionVocabulary(s, s.spec), abort.signal);
+        await onEvent({ type: 'work_page', reading });
+        if (s.workPages?.length === s.workPhotos.length && !s.workPages.some((p) => p.page !== reading.page && p.needsRegion))
+          await onEvent({ type: 'work_read', lines: [], ms: 0 });
+      })}/>
+      : <button className="btn btn-primary" disabled={!readerReady || busy} onClick={() => setAttempt((v) => v + 1)}>{m.resume}</button>}
+    {alert}
+  </WorkSheet></div>;
 }
 
 export function WorkPageFailure({ page, busy, onRetry, onManual }: { page: number; busy: boolean; onRetry: () => void; onManual: () => void }) {

@@ -42,7 +42,7 @@ describe('quick review of uncertain lines', () => {
   it('renders every quick item with its crop field, skip box and one submit for all', () => {
     const html = renderToStaticMarkup(createElement(QuickReviewScreen, { questions: [reading, unparsed], lines, pages: [],
       onSubmit: noop, onOneByOne: noop, onBack: noop }));
-    expect(html).toContain(workVi.quickTitle); expect(html).toContain(workVi.quickReading); expect(html).toContain(workVi.quickUnparsed);
+    expect(html).toContain(workVi.quickCount(2)); expect(html).toContain(workVi.quickReading); expect(html).toContain(workVi.quickUnparsed);
     expect(html.match(/<textarea/gu)?.length).toBe(2); expect(html).toContain(workVi.quickSkip);
     expect(html).toContain(workVi.quickSubmit(1)); expect(html).toContain(workVi.oneByOne);
   });

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import type { ProblemSpec } from '@mathtwin/core';
 import type { WorkAnswer, WorkGrade, WorkLine, WorkQuestion } from '@mathtwin/work';
-import { Actions, Topbar } from './product-ui.js';
 import { productVi as m } from './product-messages.vi.js';
 import { WorkResultScreen } from './ResultScreen.js';
 import { initialTexts, quickAnswers, quickReviewQuestions, reviewWork, textAnswers } from './work-session.js';
@@ -11,11 +10,12 @@ import { WorkCrop } from './WorkCrop.js';
 import './work.css';
 import { workVi } from './work.vi.js';
 import { graphLabels } from './graph-labels.vi.js';
+import { WorkSheet } from './WorkSheet.js';
 
 
-export function WorkQuestionScreen({ question, lines, pages, onAnswer, onBack, busy = false }: {
+export function WorkQuestionScreen({ question, lines, pages, onAnswer, onBack, notice, busy = false }: {
   question: WorkQuestion; lines: WorkLine[]; pages: WorkPage[]; onAnswer: (answers: WorkAnswer[]) => void; onBack: () => void;
-  busy?: boolean;
+  busy?: boolean; notice?: React.ReactNode;
 }) {
   const sources = question.lines.flatMap((index) => lines.filter((line) => line.index === index));
   const [texts, setTexts] = useState<Record<number, string>>(() => initialTexts(question, lines));
@@ -25,7 +25,10 @@ export function WorkQuestionScreen({ question, lines, pages, onAnswer, onBack, b
     if (values.length !== question.lines.length) return;
     setSelected(option); setTexts(Object.fromEntries(question.lines.map((line, i) => [line, values[i] ?? ''])));
   };
-  return <div className="screen work-screen"><Topbar title={m.work.question} onBack={onBack}/><div className="content">
+  return <WorkSheet pages={pages} marks={question.box ? [{ page: question.page, box: question.box, uncertain: true }] : []} title={m.work.question} onBack={onBack} footer={<div className="work-buttons">
+      {question.kind !== 'region' && <><button className="btn btn-outline" disabled={busy} onClick={() => onAnswer(question.lines.map((line) => ({ line, skip: true })))}>{question.reason === 'missing' ? workVi.nothing : m.work.skip}</button>
+      <button className="btn btn-primary" disabled={busy || question.lines.some((line) => !texts[line]?.trim())} onClick={() => onAnswer(textAnswers(question, texts))}>{m.work.apply}</button></>}
+    </div>}>
     <div className="card question-card"><p role="status">{workVi.status(question)}</p><WorkCrop pages={pages} page={question.page} box={question.box}/>
       <div className="text-xs muted">{m.work.shown}</div><p className="work-text math">{question.shownText}</p>
       {question.kind === 'region' ? <div className="work-buttons">
@@ -39,16 +42,15 @@ export function WorkQuestionScreen({ question, lines, pages, onAnswer, onBack, b
       {sources.map((line) => <label className="work-field" key={line.index}>{m.work.line(line.index, line.page)}
         {(line.page !== question.page || sources.length > 1) && <WorkCrop pages={pages} page={line.page} box={line.box}/>}
         <textarea value={texts[line.index] ?? ''} onChange={(event) => { setSelected(null); setTexts({ ...texts, [line.index]: event.target.value }); }}/></label>)}</>}
-    </div></div><Actions><div className="work-buttons">
-      {question.kind !== 'region' && <><button className="btn btn-outline" disabled={busy} onClick={() => onAnswer(question.lines.map((line) => ({ line, skip: true })))}>{question.reason === 'missing' ? workVi.nothing : m.work.skip}</button>
-      <button className="btn btn-primary" disabled={busy || question.lines.some((line) => !texts[line]?.trim())} onClick={() => onAnswer(textAnswers(question, texts))}>{m.work.apply}</button></>}
-    </div></Actions></div>;
+    </div>
+    {notice}
+  </WorkSheet>;
 }
 
 /** All uncertain or not-understood lines on one screen, answered together and graded once. */
-export function QuickReviewScreen({ questions, lines, pages, onSubmit, onOneByOne, onBack, busy = false }: {
+export function QuickReviewScreen({ questions, lines, pages, onSubmit, onOneByOne, onBack, notice, busy = false }: {
   questions: WorkQuestion[]; lines: WorkLine[]; pages: WorkPage[]; onSubmit: (answers: WorkAnswer[]) => void;
-  onOneByOne: () => void; onBack: () => void; busy?: boolean;
+  onOneByOne: () => void; onBack: () => void; busy?: boolean; notice?: React.ReactNode;
 }) {
   const [items, setItems] = useState<QuickItem[]>(() => questions.map((question) => {
     const initial = initialTexts(question, lines);
@@ -56,8 +58,13 @@ export function QuickReviewScreen({ questions, lines, pages, onSubmit, onOneByOn
   }));
   const update = (i: number, change: Partial<QuickItem>) => setItems((old) => old.map((item, k) => k === i ? { ...item, ...change } : item));
   const answers = quickAnswers(items);
-  return <div className="screen work-screen"><Topbar title={workVi.quickTitle} onBack={onBack}/><div className="content">
-    <p className="text-sm muted">{workVi.quickIntro}</p>
+  return <WorkSheet pages={pages} marks={questions.flatMap((q) => q.box ? [{ page: q.page, box: q.box, uncertain: true }] : [])}
+    title={workVi.quickCount(new Set(questions.flatMap((q) => q.lines)).size)} onBack={onBack} footer={<div className="work-buttons">
+    <button className="btn btn-outline" disabled={busy} onClick={onOneByOne}>{workVi.oneByOne}</button>
+    <button className="btn btn-primary" disabled={busy || !answers.length} onClick={() => onSubmit(answers)}>{workVi.quickSubmit(new Set(answers.map((a) => a.line)).size)}</button>
+  </div>}>
+    <div className="verdict v-confirm" role="status"><div><h2>{m.verdictNames.can_xac_nhan}</h2><p>{workVi.quickIntro}</p></div></div>
+    {notice}
     {items.map((item, i) => <div className="card question-card quick-item" key={item.question.lines.join(',')}>
       <p className="text-xs muted">{item.question.kind === 'reading' ? workVi.quickReading : workVi.quickUnparsed}</p>
       {item.question.lines.map((index) => { const line = lines.find((l) => l.index === index);
@@ -67,13 +74,11 @@ export function QuickReviewScreen({ questions, lines, pages, onSubmit, onOneByOn
             onChange={(e) => update(i, { texts: { ...item.texts, [index]: e.target.value } })}/></label>; })}
       <label className="quick-skip"><input type="checkbox" checked={item.skip} onChange={(e) => update(i, { skip: e.target.checked })}/> {workVi.quickSkip}</label>
     </div>)}
-  </div><Actions><div className="work-buttons">
-    <button className="btn btn-outline" disabled={busy} onClick={onOneByOne}>{workVi.oneByOne}</button>
-    <button className="btn btn-primary" disabled={busy || !answers.length} onClick={() => onSubmit(answers)}>{workVi.quickSubmit(new Set(answers.map((a) => a.line)).size)}</button>
-  </div></Actions></div>;
+  </WorkSheet>;
 }
 
-export function WorkScreen({ spec, initialLines, pages, onBack, grade, onAnswers, onAcknowledge, onResult, initialQuestion, uncheckedPages = [], ignoredLines = [], onRestore, busy = false }: {
+export function WorkScreen({ spec, initialLines, pages, onBack, grade, onAnswers, onAcknowledge, onResult, initialQuestion, uncheckedPages = [], ignoredLines = [], onRestore, notice, tools, autoReview = false, busy = false }: {
+  notice?: React.ReactNode; tools?: React.ReactNode; autoReview?: boolean;
   spec: ProblemSpec; initialLines: WorkLine[]; pages: WorkPage[]; onBack: () => void;
   grade?: WorkGrade; onAnswers?: (answers: WorkAnswer[]) => void; onAcknowledge?: () => void; busy?: boolean;
   uncheckedPages?: { page: number; region?: [number, number, number, number] }[];
@@ -88,7 +93,8 @@ export function WorkScreen({ spec, initialLines, pages, onBack, grade, onAnswers
   const review = { ...base, grade: { ...currentGrade, questions: currentGrade.questions.map(displayQuestion),
     ...(currentGrade.readingCheck ? { readingCheck: displayQuestion(currentGrade.readingCheck) } : {}),
     result: { ...currentGrade.result, message: currentGrade.questions[0] ? workVi.status(currentGrade.questions[0]) : labels.text(currentGrade.result.message), notes: currentGrade.result.notes.map(labels.text) } } };
-  const [asking, setAsking] = useState(false), [quick, setQuick] = useState(false);
+  const [asking, setAsking] = useState(autoReview && currentGrade.questions.length > 0 && !quickReviewQuestions(currentGrade.questions).length),
+    [quick, setQuick] = useState(autoReview && quickReviewQuestions(currentGrade.questions).length > 0);
   const [selected, setSelected] = useState<number[]>([]);
   const [view, setView] = useState<'lines' | 'result'>('lines');
   const [question, setQuestion] = useState<WorkQuestion | null>(initialQuestion ?? null);
@@ -96,14 +102,20 @@ export function WorkScreen({ spec, initialLines, pages, onBack, grade, onAnswers
   const answer = (answers: WorkAnswer[]) => { if (onAnswers) onAnswers(answers); else setReview((old) => reviewWork(spec, old.lines, answers)); };
   const quickQuestions = quickReviewQuestions(review.grade.questions);
   if (quick && quickQuestions.length) return <QuickReviewScreen key={quickQuestions.map((q) => q.lines.join(',')).join(';')} questions={quickQuestions}
-    lines={review.lines} pages={pages} busy={busy} onBack={() => setQuick(false)} onOneByOne={() => { setQuick(false); setAsking(true); }}
+    lines={review.lines} pages={pages} busy={busy} notice={notice} onBack={() => setQuick(false)} onOneByOne={() => { setQuick(false); setAsking(true); }}
     onSubmit={(answers) => { answer(answers); setQuick(false); }}/>;
   const activeQuestion = asking ? review.grade.questions[0] : question;
-  if (activeQuestion) return <WorkQuestionScreen key={JSON.stringify(activeQuestion)} question={activeQuestion} lines={review.lines} pages={pages} busy={busy}
+  if (activeQuestion) return <WorkQuestionScreen key={JSON.stringify(activeQuestion)} question={activeQuestion} lines={review.lines} pages={pages} busy={busy} notice={notice}
     onBack={() => { setQuestion(null); setAsking(false); }} onAnswer={(answers) => { answer(answers); setQuestion(null); }}/>;
   if (view === 'result') return <WorkResultScreen review={review} pages={pages} onBack={() => setView('lines')} onQuestion={(q) => { setAsking(false); setQuestion(q); }}/>;
   const label = m.verdictNames[review.grade.result.verdict.toLowerCase() as keyof typeof m.verdictNames];
-  return <div className="screen work-screen"><Topbar title={m.work.title} onBack={onBack}/><div className="content">
+  return <WorkSheet pages={pages} title={workVi.quickCount(review.lines.length)} onBack={onBack} footer={quickQuestions.length > 1 ? <div className="work-buttons">
+      <button className="btn btn-outline" disabled={busy} onClick={() => setAsking(true)}>{workVi.oneByOne}</button>
+      <button className="btn btn-primary" disabled={busy} onClick={() => setQuick(true)}>{workVi.quickOpen(quickQuestions.length)}</button></div>
+    : review.grade.questions.length ? <button className="btn btn-primary btn-block" disabled={busy} onClick={() => setAsking(true)}>{workVi.ask}</button>
+    : onAcknowledge && review.grade.result.verdict === 'CAN_XAC_NHAN' ? <button className="btn btn-primary btn-block" disabled={busy} onClick={onAcknowledge}>{workVi.ack}</button>
+    : <button className="btn btn-primary btn-block" onClick={() => onResult ? onResult() : setView('result')}>{m.work.result}</button>}>
+    {notice}
     <p className="text-xs muted">{onAnswers ? workVi.review : m.work.sampleNote}</p><p role="status" aria-live="polite">{review.grade.questions[0] ? workVi.status(review.grade.questions[0]) : label}</p>
     {uncheckedPages.map((p) => <div className="card" key={p.page}><p className="text-xs muted">{workVi.page(p.page)}</p>
       <p role="alert">{workVi.missingLineCheckUnavailable}</p><WorkCrop pages={pages} page={p.page} box={p.region}/></div>)}
@@ -135,12 +147,8 @@ export function WorkScreen({ spec, initialLines, pages, onBack, grade, onAnswers
         </div>}</div>;
     })}
     {review.parsed.issues.filter((issue) => !issue.lines?.length).map((issue, index) => <p className="text-sm muted" key={index}>{labels.text(issue.message)}</p>)}
-  </div><Actions>{quickQuestions.length > 1 ? <div className="work-buttons">
-      <button className="btn btn-outline" disabled={busy} onClick={() => setAsking(true)}>{workVi.oneByOne}</button>
-      <button className="btn btn-primary" disabled={busy} onClick={() => setQuick(true)}>{workVi.quickOpen(quickQuestions.length)}</button></div>
-    : review.grade.questions.length ? <button className="btn btn-primary btn-block" disabled={busy} onClick={() => setAsking(true)}>{workVi.ask}</button>
-    : onAcknowledge && review.grade.result.verdict === 'CAN_XAC_NHAN' ? <button className="btn btn-primary btn-block" disabled={busy} onClick={onAcknowledge}>{workVi.ack}</button>
-    : <button className="btn btn-primary btn-block" onClick={() => onResult ? onResult() : setView('result')}>{m.work.result}</button>}</Actions></div>;
+    {tools}
+  </WorkSheet>;
 }
 
 function LineEditor({ line, onAnswer, busy }: { line: WorkLine; onAnswer: (answers: WorkAnswer[]) => void; busy: boolean }) {

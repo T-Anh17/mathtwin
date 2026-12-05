@@ -30,3 +30,10 @@
 .cam[data-stage="work_capture"] .cam-notice { bottom: 230px; }
 .cam-notice .btn { margin-top: 8px; }
 .cam-notice { position: absolute; left: 6%; right: 6%; bottom: 20%; text-align: center; font-size: 14px; border-radius: 14px; padding: 12px; background: rgb(0 0 0 / .6); }
+.cam-pages { position: absolute; z-index: 5; bottom: 160px; left: 6%; right: 6%; display: grid; gap: 8px; }
+.cam-page-list { display: flex; gap: 8px; overflow-x: auto; max-height: 180px; }
+.cam-page { flex: 0 0 240px; background: var(--surface); color: var(--foreground); border-radius: 14px; padding: 8px; font-size: 12px; }
+.cam-page > img { width: 42px; height: 48px; object-fit: cover; vertical-align: middle; margin-right: 8px; border-radius: 6px; }
+.cam-page .work-buttons { display: flex; gap: 4px; margin-top: 8px; }
+.cam-page .btn { min-height: 44px; height: auto; padding: 4px 6px; font-size: 11px; white-space: normal; }
+.cam:has(.cam-pages) .cam-notice { bottom: auto; top: 28%; }

@@ -26,3 +26,44 @@
 .quick-item .work-field { display: grid; gap: 6px; }
 .quick-item .quick-skip { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; font-size: 14px; text-align: left; }
 .quick-item .quick-skip input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; }
+
+.work-sheet .work-photo { position: absolute; inset: 0 0 auto; height: 330px; background: var(--camera); cursor: zoom-in; }
+.work-photo-image { width: 100%; height: 100%; display: block; }
+.photo-mark rect { fill: transparent; vector-effect: non-scaling-stroke; stroke-width: 2px; }
+.mark-wrong rect { stroke: var(--error-strong); fill: rgb(193 0 7 / .06); }
+.mark-unsure rect { stroke: var(--warning); fill: rgb(187 77 0 / .06); }
+.photo-mark-label { position: absolute; right: 16px; bottom: 88px; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: #fff; }
+.photo-mark-label.mark-wrong { background: var(--error-strong); }
+.photo-mark-label.mark-unsure { background: var(--warning); }
+.work-sheet > .sheet { top: 250px; }
+.work-sheet-title { font-size: 20px; margin: 0; }
+.work-sheet-header { display: flex; align-items: center; gap: 8px; }
+.work-sheet .cam-top select { max-width: 230px; min-height: 44px; background: var(--camera); color: #fff; border-radius: 14px; padding: 8px; border: 1px solid var(--border-strong); font: inherit; }
+.work-sheet .verdict { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 18px; }
+.work-sheet .verdict h2 { margin: 0 0 6px; font-size: 20px; }
+.work-sheet .verdict p { margin: 0; font-size: 14px; line-height: 1.6; }
+.verdict-icon { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); }
+.work-sheet .fix { border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+.work-sheet .fix .row { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: start; gap: 12px; padding: 14px; border-bottom: 1px solid var(--border); }
+.work-sheet .fix .row:last-child { border: 0; background: var(--success-bg); }
+.work-sheet .fix .row > :first-child { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.work-sheet .fix .row > :last-child { font-size: 14px; line-height: 1.6; }
+.work-result-steps { margin: 0; padding: 0; list-style: none; }
+.work-result-steps .step { display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid var(--border); padding: 12px 0; }
+.work-result-steps .step-text { flex: 1; min-width: 0; font-size: 14px; }
+.work-result-steps .step-dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; background: var(--secondary); font-size: 12px; }
+.work-result-steps .step-dot svg { width: 16px; height: 16px; }
+.work-result-steps .step-ok .step-dot { background: var(--success-bg); color: var(--success); }
+.work-result-steps .step-bad { color: var(--error-strong); }
+.work-result-steps .step-bad .step-dot { background: var(--error-bg); }
+.work-result-steps .step-later { opacity: .45; }
+.work-sheet .card { padding: 12px; }
+.work-sheet .photo-zoom > .btn { margin: 12px; align-self: flex-start; }
+.work-sheet .zoom-scroll > svg { height: auto; min-height: 100%; }
+.work-sheet.work-reading .work-photo { height: calc(100% - 200px); }
+.work-sheet.work-reading > .sheet { top: auto; max-height: 60dvh; padding: 0; overflow: hidden; }
+.work-sheet .read-steps > i { flex: 1; height: 4px; border-radius: 4px; background: var(--secondary); }
+.work-sheet .read-steps > i.now { background: var(--primary); }
+.work-sheet.work-reading .sheet-body { padding-bottom: 20px; }
+.work-sheet.work-reading .scan-line { pointer-events: none; }
+.solution-screen.work-sheet .sticky-actions > .work-manual-button { width: 100%; flex: 1; padding: 0 12px; }

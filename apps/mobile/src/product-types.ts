@@ -22,7 +22,7 @@ export interface ErrorMark { page: number; box: [number, number, number, number]
 interface ResultBase { title: string; message: string; notes: string[]; workSource?: 'photo' | 'manual' }
 export interface WrongResult extends ResultBase {
   verdict: 'sai'; firstErrorStep: number; errorCode: ErrorCode; errorType: string;
-  reason: string; correction?: string; nextStep: string; previousSteps: string;
+  reason: string; correction?: string; nextStep: string; previousSteps: string; written?: string;
   errorMarks: ErrorMark[]; graphHighlight: GraphHighlight; readingCheck?: WorkQuestion;
 }
 export interface CorrectResult extends ResultBase { verdict: 'dung'; graphHighlight: GraphHighlight }

@@ -10,6 +10,15 @@ import { resultVi as m, tutorText, resultDisplayText } from '../result.vi.js';
 import { workVi } from '../work.vi.js';
 
 export interface SolutionView { answer: string; steps: SolutionStep[]; notes: string[] }
+export interface WorkResultStep { index: number; text: string; status: 'ok' | 'bad' | 'later' | 'pending' }
+
+export function workResultSteps(s: Session): WorkResultStep[] {
+  if (!s.spec) return [];
+  const parsed = parseWork(s.workLines, sessionVocabulary(s, s.spec)), view = resultView(s);
+  return parsed.steps.map(({ claim }) => ({ index: claim.step, text: resultDisplayText(s.spec!, claim.raw),
+    status: view.verdict === 'dung' ? 'ok' : view.verdict === 'sai'
+      ? claim.step < view.firstErrorStep ? 'ok' : claim.step === view.firstErrorStep ? 'bad' : 'later' : 'pending' }));
+}
 
 export function solutionView(spec: ProblemSpec, solution: Solution): SolutionView {
   return { answer: answerText(spec, solution), steps: structuredClone(solution.steps).map((step) => ({ ...step,
@@ -77,6 +86,7 @@ export function resultView(s: Session): ResultData {
   if (r?.verdict === 'SAI' && r.errorCode && r.firstErrorStep !== undefined) {
     const text = tutorText(r, s.spec.task.type);
     return { ...base, message: display(text.message), reason: display(text.reason),
+      written: (g?.firstErrorLines ?? []).flatMap((index) => s.workLines.filter((line) => line.index === index).map((line) => display(line.text))).join('\n'),
       ...(text.correction ? { correction: display(text.correction) } : {}), nextStep: text.nextStep,
       verdict: 'sai', firstErrorStep: r.firstErrorStep, errorCode: r.errorCode, errorType: m.errors[r.errorCode],
       previousSteps: r.firstErrorStep > 1 ? m.previousCorrect : m.noPrevious,

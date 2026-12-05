@@ -8,6 +8,7 @@ import { sampleWorkLines, sampleWorkPages, sampleWorkSpec as spec } from '../src
 import { reviewWork, textAnswers } from '../src/work-session.js';
 import { normalizedWorkLines, readWorkSpecs } from '../src/work-benchmark.js';
 import { productVi as m } from '../src/product-messages.vi.js';
+import { workVi } from '../src/work.vi.js';
 import type { WorkQuestion } from '@mathtwin/work';
 
 const noop = () => {};
@@ -18,7 +19,7 @@ const resultHtml = (lines = sampleWorkLines) => renderToStaticMarkup(createEleme
 describe('Lô 3.7 · pure work review and product screens', () => {
   it('renders understood steps, unknown and struck lines with separate styles', () => {
     const html = renderToStaticMarkup(createElement(WorkScreen, { spec, initialLines: sampleWorkLines, pages: sampleWorkPages, onBack: noop }));
-    expect(html).toContain(m.work.title); expect(html).toContain(m.work.sampleNote);
+    expect(html).toContain(workVi.quickCount(sampleWorkLines.length)); expect(html).toContain(m.work.sampleNote);
     expect(html).toContain('Bước 1'); expect(html).toContain('work-unknown'); expect(html).toContain('work-struck');
   });
   it('reparses and regrades immediately: confirm reading, skip unknown, then edit a wrong line', () => {

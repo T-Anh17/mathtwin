@@ -13,6 +13,7 @@ import { WorkQuestionScreen } from '../src/WorkScreen.js';
 import { emptyProductActions } from '../src/sample-data.js';
 import { resultVi as m, tutorText } from '../src/result.vi.js';
 import { productVi } from '../src/product-messages.vi.js';
+import { workVi } from '../src/work.vi.js';
 
 const root = new URL('../../../testdata/core/', import.meta.url);
 const fixtures = readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => {
@@ -51,8 +52,12 @@ describe('4.5 resultView on unchanged core fixtures', () => {
     }
     expect(data.errorMarks).toHaveLength(1); expect(data.errorMarks[0]?.page).toBe(f.result.firstErrorStep! % 2);
     expect(data.graphHighlight).toBeDefined(); expect(s).toEqual(before);
+    // Fix rows reuse tutor evidence; neither the UI nor a fresh solve supplies numbers.
+    const factNumbers = new Set(numbers(f.result.facts));
+    for (const text of [data.reason, data.correction ?? '']) for (const number of numbers(text)) expect(factNumbers.has(number)).toBe(true);
     const html = renderToStaticMarkup(createElement(ResultScreen, { state: 'du-lieu', data, actions: emptyProductActions, onBack: noop }));
-    expect(html).toContain(m.solution); expect(html.includes(m.correction)).toBe(!!data.correction);
+    expect(html).toContain(m.solution); expect(html).toContain(workVi.written); expect(html).toContain(workVi.whyWrong); expect(html).toContain(workVi.correctStep);
+    expect(html).toContain(data.correction ?? workVi.correctionUnavailable);
   });
 });
 

@@ -16,9 +16,11 @@ export interface CameraProps {
   onManualInput: () => void; onNavigate: (tab: Tab) => void;
   workMode?: boolean; onBack?: () => void; onSamePhoto?: () => void;
   notice?: React.ReactNode;
+  workPages?: React.ReactNode; pageCount?: number; onReadWork?: () => void; readDisabled?: boolean;
 }
 
-export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, onNavigate, workMode = false, onBack, onSamePhoto, notice }: CameraProps) {
+export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, onNavigate, workMode = false, onBack, onSamePhoto, notice,
+  workPages, pageCount = 0, onReadWork, readDisabled = false }: CameraProps) {
   const video = useRef<HTMLVideoElement>(null), files = useRef<HTMLInputElement>(null);
   const camera = useRef<CameraPreview | null>(null);
   const [state, setState] = useState<CameraState>('starting');
@@ -70,7 +72,7 @@ export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, on
         <button className="icon-btn" disabled={busy} aria-label={m.settings} onClick={() => onNavigate('settings')}><Settings2 aria-hidden="true"/></button>
       </div>
       <div className="cam-hint"><span>{workMode ? m.workHint : m.hint}</span></div>
-      {workMode && onSamePhoto && <button className="chip cam-same-photo" disabled={busy} onClick={onSamePhoto}>{m.samePhoto}</button>}
+      {workMode && onSamePhoto && !pageCount && <button className="chip cam-same-photo" disabled={busy} onClick={onSamePhoto}>{m.samePhoto}</button>}
       {error && <p className="cam-notice banner-error" role="alert">{error}</p>}
       {!error && notice && <div className="cam-notice" role="status">{notice}</div>}
       {!error && !notice && state !== 'live' && !sample && <p className="cam-notice" role="status">{state === 'starting' ? m.starting : m.fallback}</p>}
@@ -78,9 +80,11 @@ export function CameraScreen({ preview, busy, error, onPhotos, onManualInput, on
         const selected = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = '';
         if (selected.length) onPhotos(selected.map((file) => () => fileDataUrl(file)), 'upload');
       }}/>
+      {workMode && pageCount > 0 && <div className="cam-pages">{workPages}
+        <button className="btn btn-primary btn-block" disabled={busy || readDisabled} onClick={onReadWork}>{m.readWork(pageCount)}</button></div>}
       <div className="cam-tools">
         <span className="cam-tool-label"><button className="icon-btn" disabled={busy} aria-label={m.upload} onClick={() => files.current?.click()}><Image aria-hidden="true"/></button>{m.upload}</span>
-        <button className="shutter" disabled={busy || state === 'starting' || state === 'paused'} aria-label={workMode ? m.workCapture : m.capture} onClick={takePhoto}><span/></button>
+        <span className="cam-tool-label"><button className="shutter" disabled={busy || state === 'starting' || state === 'paused'} aria-label={workMode ? pageCount ? m.addPage : m.workCapture : m.capture} onClick={takePhoto}><span/></button>{workMode && pageCount > 0 && m.addPage}</span>
         <span className="cam-tool-label"><button className="icon-btn" disabled={busy} aria-label={workMode ? m.workManual : m.manual} onClick={onManualInput}><Keyboard aria-hidden="true"/></button>{workMode ? m.workManual : m.manual}</span>
       </div>
     </div>
