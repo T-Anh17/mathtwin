@@ -77,3 +77,4 @@
 .solution-screen button:disabled { opacity: .5; cursor: default; }
 @keyframes solution-sheet-up { from { transform: translateY(40px); opacity: .5; } to { transform: translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .solution-screen > .sheet { animation: none; transition: none; } }
+.assumption-all { margin-top: 8px; }

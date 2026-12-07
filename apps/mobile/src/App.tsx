@@ -28,6 +28,7 @@ import manifest from '../../../tools/models/manifest.json';
 import { preferredHandwritingModel } from './handwriting-model.js';
 import { readDeveloperMode, writeDeveloperMode } from './developer-mode.js';
 import { OnlineAccess, memoryOnlineStore, nativeOnlineStore } from './online-access.js';
+import { defaultGeminiKey } from './default-key.js';
 import { withOnlineReaders } from './online-readers.js';
 import { useOnlineSnapshot } from './use-online.js';
 
@@ -41,7 +42,9 @@ export function App({ sessionStore, photoStore, readers: injectedReaders, online
   const store = sessionStore ?? storage.sessions;
   const photos = photoStore ?? storage.photos;
   const preview = !Capacitor.isNativePlatform();
-  const [onlineAccess] = useState(() => injectedOnlineAccess ?? new OnlineAccess(preview ? memoryOnlineStore() : nativeOnlineStore(mobile), navigator.onLine));
+  const [onlineAccess] = useState(() => injectedOnlineAccess ?? (preview
+    ? new OnlineAccess(memoryOnlineStore(), navigator.onLine)
+    : new OnlineAccess(nativeOnlineStore(mobile), navigator.onLine, undefined, defaultGeminiKey)));
   const online = useOnlineSnapshot(onlineAccess);
   const [defaultReaders] = useState(() => withOnlineReaders(preview ? previewReaders() : nativeProblemReaders(), onlineAccess, undefined,
     async () => {

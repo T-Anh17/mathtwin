@@ -22,7 +22,7 @@ export function OnlineSettings({ access, preview = false, disabled = false }: { 
     <h2 className="section-title">{m.title}</h2>
     <p role="status">{state.connected ? m.connected : m.disconnected}</p>
     {preview && <p className="text-xs muted">{m.preview}</p>}
-    {state.hasKey && <p>{m.key}: <span>{state.maskedKey}</span></p>}
+    {state.hasKey && <p>{m.key}: <span>{state.maskedKey}</span>{state.defaultKey && <> ({m.defaultKey})</>}</p>}
     <label>{m.key}<input type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} value={key}
       disabled={blocked} onChange={(event) => setKey(event.target.value)}/></label>
     <div className="work-buttons">
@@ -31,7 +31,7 @@ export function OnlineSettings({ access, preview = false, disabled = false }: { 
       }}>{m.save}</button>
       <button className="btn btn-outline" disabled={blocked || !state.hasKey || !state.connected}
         onClick={() => void action(async () => { await access.checkKey(); setMessage(m.valid); })}>{m.check}</button>
-      <button className="btn btn-outline" disabled={blocked || !state.hasKey}
+      <button className="btn btn-outline" disabled={blocked || !state.savedKey}
         onClick={() => void action(async () => { await access.removeKey(); setKey(''); setMessage(m.removed); })}>{m.remove}</button>
     </div>
     <label className="settings-toggle"><input type="checkbox" checked={state.enabled} disabled={blocked || !state.hasKey}

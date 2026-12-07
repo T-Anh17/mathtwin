@@ -1,6 +1,6 @@
 export const onlineVi = {
   retry: 'Thử lại',
-  title: 'Đọc bằng AI online (Gemini)', key: 'Khóa API Gemini', save: 'Lưu khóa', check: 'Kiểm tra khóa', remove: 'Xóa khóa',
+  title: 'Đọc bằng AI online (Gemini)', key: 'Khóa API Gemini', save: 'Lưu khóa', check: 'Kiểm tra khóa', remove: 'Xóa khóa', defaultKey: 'khóa mặc định của app',
   enabled: 'Dùng bộ đọc online khi có mạng', connected: 'Có mạng', disconnected: 'Không có mạng',
   consent: 'Ảnh sẽ được gửi tới Google để đọc. Với gói miễn phí, Google có thể dùng dữ liệu để cải thiện sản phẩm. Nên tránh chụp tên và thông tin học sinh.',
   agree: 'Đồng ý và bật online', decline: 'Để sau', saved: 'Đã lưu khóa trên máy.', removed: 'Đã xóa khóa.', valid: 'Khóa dùng được.',

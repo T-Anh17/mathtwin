@@ -46,6 +46,7 @@ export type SessionEvent =
   | { type: 'auto_failed'; reason: AutoSolveFailure }
   | { type: 'assumption_choose'; item: string; value: unknown }
   | { type: 'assumption_confirm'; item: string }
+  | { type: 'assumption_confirm_all' }
   | { type: 'spec_confirmed' | 'manual_spec'; spec: ProblemSpec; graphLayout?: GraphLayout; next?: ProblemDestination }
   | { type: 'work_capture'; source: 'photo' | 'manual' }
   | { type: 'work_same_photo' }

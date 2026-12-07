@@ -8,7 +8,7 @@ export const solutionVi = {
   choose: 'Chọn cách nhập bài làm', back: 'Quay lại lời giải',
   photoDestination: 'Chụp hoặc chọn ảnh bài làm', manualDestination: 'Nhập bài làm bằng bàn phím',
   step: (index: number) => `Bước ${index}`,
-  understood: 'Máy hiểu', edit: 'Sửa', newProblem: 'Chụp đề mới', confirm: 'Đúng rồi',
+  understood: 'Máy hiểu', edit: 'Sửa', newProblem: 'Chụp đề mới', confirm: 'Đúng rồi', confirmAll: (n: number) => `Đúng hết (${n})`,
   confirmTitle: 'Xác nhận đề trước khi chấm', continue: 'Tiếp tục chụp bài làm',
   close: 'Đóng', zoom: 'Xem toàn màn ảnh đề', zoomLevel: 'Mức phóng to',
   sourcePhoto: 'Ảnh đề bài', expand: 'Kéo để thay đổi độ cao lời giải',

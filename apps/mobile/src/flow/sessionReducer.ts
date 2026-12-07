@@ -140,6 +140,11 @@ export function sessionReducer(s: Session, e: SessionEvent, ops: SessionOperatio
       const assumed = s.assumed.filter((a) => a.item !== e.item);
       return { ...s, assumed, specConfirmed: assumed.length === 0 };
     }
+    case 'assumption_confirm_all': {
+      // One explicit tap confirms every value currently shown (the values the solution already uses).
+      if (s.stage !== 'solution' || !s.assumed?.length) return s;
+      return { ...s, assumed: [], specConfirmed: true };
+    }
     case 'problem_read': {
       if (s.stage !== 'problem_reading') return s;
       const outcome = structuredClone(e.outcome);

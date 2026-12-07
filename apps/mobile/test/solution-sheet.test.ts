@@ -81,6 +81,19 @@ it('opens a single confirmation sheet from Grade and only continues after every 
   click(button(render(), m.continue)); expect(onWork).toHaveBeenCalledExactlyOnceWith('photo');
 });
 
+it('shows one Confirm-all button only when several values are pending, and it unlocks grading', async () => {
+  const one = await solved(true);
+  expect(nodes(AssumptionChoices({ session: one, busy: false, onEvent: () => {} })).some((n) => n.props.className?.toString().includes('assumption-all'))).toBe(false);
+  const outcome = await previewReaders().problem([]);
+  outcome.spec!.uncertain = [{ item: 'e1.w', candidates: [3, 8] }, { item: 'e2.w', candidates: [2, 4] }]; outcome.graphUncertain = [];
+  let session = reduce({ ...createSession('all', ''), stage: 'problem_reading', problemPhotos: [photo] }, { type: 'auto_solved', outcome, ms: 1 });
+  const onEvent = vi.fn((event) => { session = reduce(session, event); });
+  click(button(AssumptionChoices({ session, busy: false, onEvent })!, m.confirmAll(2)));
+  expect(onEvent).toHaveBeenCalledExactlyOnceWith({ type: 'assumption_confirm_all' });
+  expect(session).toMatchObject({ specConfirmed: true, assumed: [] });
+  expect(button(AssumptionChoices({ session: { ...session, assumed: [{ item: 'e1.w', used: 3, alternatives: [8] }, { item: 'e2.w', used: 2, alternatives: [4] }] }, busy: true, onEvent })!, m.confirmAll(2)).props.disabled).toBe(true);
+});
+
 it('certain solutions go straight from Grade to the work camera; new problem returns to camera', async () => {
   const session = await solved(), onWork = vi.fn(), onBack = vi.fn();
   const render = () => screen(() => SolutionScreen({ session, busy: false, onBack, onWork }));

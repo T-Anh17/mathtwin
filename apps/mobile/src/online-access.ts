@@ -12,7 +12,7 @@ export function nativeOnlineStore(plugin: OnlineKeyPlugin): OnlineKeyStore {
   return { read: () => plugin.readOnlineConfig(), write: (config) => plugin.writeOnlineConfig(config) };
 }
 export type OnlineReason = 'offline' | 'disabled' | 'no_key' | 'consent' | 'storage';
-export interface OnlineSnapshot { loaded: boolean; hasKey: boolean; maskedKey: string; enabled: boolean; consent: boolean; connected: boolean; storageError: boolean }
+export interface OnlineSnapshot { loaded: boolean; hasKey: boolean; maskedKey: string; defaultKey: boolean; savedKey: boolean; enabled: boolean; consent: boolean; connected: boolean; storageError: boolean }
 /** Saved credentials are kept outside React, sessions, history and reports. Web previews use memory only. */
 export class OnlineAccess {
   #config: OnlineConfig = { apiKey: '', enabled: false, consent: false };
@@ -21,11 +21,22 @@ export class OnlineAccess {
   #connected: boolean;
   #listeners = new Set<() => void>();
   #loading: Promise<void> | undefined;
-  constructor(private readonly store: OnlineKeyStore, connected: boolean, private readonly request: typeof fetch = fetch) { this.#connected = connected; }
+  readonly #defaultKey: string;
+  /** `defaultKey` is a build-time fallback used only while no key is saved on the device. */
+  constructor(private readonly store: OnlineKeyStore, connected: boolean,
+    private readonly request: typeof fetch = (input, init) => fetch(input, init), defaultKey = '') {
+    this.#connected = connected; this.#defaultKey = defaultKey.trim();
+  }
+  /** Saved key wins; the bundled default only fills the gap. */
+  get #apiKey(): string { return this.#config.apiKey || this.#defaultKey; }
+  /** A bundled default key is pre-approved by the app owner: online is on until the user turns it off in Settings. */
+  get #consent(): boolean { return this.#config.consent || !!this.#defaultKey; }
+  get #enabled(): boolean { return this.#config.consent ? this.#config.enabled : !!this.#defaultKey || this.#config.enabled; }
   snapshot(): OnlineSnapshot {
-    const key = this.#config.apiKey;
+    const key = this.#apiKey;
     return { loaded: this.#loaded, hasKey: !!key, maskedKey: key ? `${key.slice(0, 4)}…${key.length > 7 ? key.slice(-3) : ''}` : '',
-      enabled: this.#config.enabled, consent: this.#config.consent, connected: this.#connected, storageError: this.#storageError };
+      defaultKey: !this.#config.apiKey && !!this.#defaultKey, savedKey: !!this.#config.apiKey,
+      enabled: this.#enabled, consent: this.#consent, connected: this.#connected, storageError: this.#storageError };
   }
   subscribe(listener: () => void): () => void { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; }
   private changed() { this.#listeners.forEach((listener) => listener()); }
@@ -40,9 +51,9 @@ export class OnlineAccess {
   setConnected(connected: boolean) { this.#connected = connected; this.changed(); }
   reason(): OnlineReason | undefined {
     if (!this.#loaded || this.#storageError) return 'storage';
-    if (!this.#config.apiKey) return 'no_key';
-    if (!this.#config.consent) return 'consent';
-    if (!this.#config.enabled) return 'disabled';
+    if (!this.#apiKey) return 'no_key';
+    if (!this.#consent) return 'consent';
+    if (!this.#enabled) return 'disabled';
     if (!this.#connected) return 'offline';
     return undefined;
   }
@@ -55,19 +66,19 @@ export class OnlineAccess {
   async saveKey(key: string, consent = false) {
     await this.load();
     key = key.trim();
-    if (!/^[A-Za-z0-9_-]{8,256}$/.test(key)) throw new GeminiReadError('auth');
-    const accepted = this.#config.consent || consent;
+    if (!/^[A-Za-z0-9._-]{8,256}$/.test(key)) throw new GeminiReadError('auth');
+    const accepted = this.#consent || consent;
     await this.update({ apiKey: key, consent: accepted, enabled: accepted });
   }
   async setEnabled(enabled: boolean, consent = false) {
     await this.load();
-    const accepted = this.#config.consent || consent;
-    await this.update({ ...this.#config, consent: accepted, enabled: enabled && accepted && !!this.#config.apiKey });
+    const accepted = this.#consent || consent;
+    await this.update({ ...this.#config, consent: accepted, enabled: enabled && accepted && !!this.#apiKey });
   }
-  async removeKey() { await this.load(); await this.update({ ...this.#config, apiKey: '', enabled: false }); }
+  async removeKey() { await this.load(); await this.update({ ...this.#config, apiKey: '', consent: this.#consent, enabled: this.#enabled && !!this.#defaultKey }); }
   options(encodeJpeg: (image: PreparedImage) => Promise<string>): GeminiOptions {
     if (!this.available()) throw new GeminiReadError('offline');
-    return { apiKey: this.#config.apiKey, fetch: this.request, encodeJpeg, runtime: {
+    return { apiKey: this.#apiKey, fetch: this.request, encodeJpeg, runtime: {
       now: () => performance.now(), controller: () => new AbortController(),
       schedule: (action, ms) => { const timer = setTimeout(action, ms); return () => clearTimeout(timer); },
     } };
@@ -76,12 +87,12 @@ export class OnlineAccess {
     await this.load();
     if (!this.#loaded || this.#storageError) throw new Error('secure_storage');
     if (!this.#connected) throw new GeminiReadError('offline');
-    if (!this.#config.apiKey) throw new GeminiReadError('auth');
-    if (defaultGeminiModel.includes(this.#config.apiKey)) throw new GeminiReadError('bad_response');
+    if (!this.#apiKey) throw new GeminiReadError('auth');
+    if (defaultGeminiModel.includes(this.#apiKey)) throw new GeminiReadError('bad_response');
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15_000);
     try {
       const response = await this.request(`https://generativelanguage.googleapis.com/v1beta/models/${defaultGeminiModel}`, {
-        method: 'GET', headers: { 'x-goog-api-key': this.#config.apiKey }, redirect: 'error', signal: controller.signal,
+        method: 'GET', headers: { 'x-goog-api-key': this.#apiKey }, redirect: 'error', signal: controller.signal,
       });
       if ([400, 401, 403].includes(response.status)) throw new GeminiReadError('auth');
       if (response.status === 429) throw new GeminiReadError('quota');

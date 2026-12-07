@@ -55,7 +55,9 @@ export function WorkEntryChoices({ busy, onWork, onBack }: { busy: boolean; onWo
 export function AssumptionChoices({ session: s, busy, onEvent }: { session: Session; busy: boolean; onEvent: (event: SessionEvent) => void }) {
   const evidence = s.problemRead?.spec ?? s.spec;
   if (!evidence) return null;
-  return <div className="assumption-choices">{s.assumed?.map((a) => <div className="assumption-row" key={a.item}>
+  const count = s.assumed?.length ?? 0;
+  return <div className="assumption-choices">{count > 1 && <button className="btn btn-outline btn-block assumption-all" disabled={busy}
+    onClick={() => onEvent({ type: 'assumption_confirm_all' })}>{m.confirmAll(count)}</button>}{s.assumed?.map((a) => <div className="assumption-row" key={a.item}>
     <p>{confirmationQuestionText(evidence, a.item)}</p><div className="candidate-chips" role="group" aria-label={confirmationQuestionText(evidence, a.item)}>
       {[a.used, ...a.alternatives].map((value, i) => <button className="chip" key={i} aria-pressed={sameCandidate(value, a.used)}
         disabled={busy || !reviseAssumption(s, a.item, value)} onClick={() => onEvent({ type: 'assumption_choose', item: a.item, value })}>

@@ -45,7 +45,7 @@ export class GeminiClient {
   constructor(private readonly options: GeminiOptions) {
     this.key = options.apiKey.trim();
     this.model = options.model ?? defaultGeminiModel;
-    if (!this.key || !/^[A-Za-z0-9_-]+$/.test(this.key)) throw new GeminiReadError('auth');
+    if (!this.key || !/^[A-Za-z0-9._-]+$/.test(this.key)) throw new GeminiReadError('auth');
     if (!/^gemini-[a-z0-9.-]+$/.test(this.model) || this.model.includes(this.key)) throw new GeminiReadError('bad_response');
     if (!Number.isFinite(options.timeoutMs ?? 60_000) || (options.timeoutMs ?? 60_000) <= 0
       || !Number.isSafeInteger(options.maxOutputTokens ?? 8192) || (options.maxOutputTokens ?? 8192) < 1) throw new GeminiReadError('bad_response');

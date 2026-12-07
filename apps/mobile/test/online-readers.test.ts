@@ -183,3 +183,37 @@ it('rejects credential echoes before they can reach a session', async () => {
   const result = await readers.text.readLines([image]);
   expect(result.usage.fallbackReason).toBe('bad_response'); expect(JSON.stringify(result)).not.toContain(key);
 });
+
+it('falls back to the bundled default key until a key is saved, online on by default until turned off', async () => {
+  const request = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
+    new Response('{}', { status: (init?.headers as Record<string, string>)['x-goog-api-key'] === 'AQ.default-key_123' ? 200 : 403 }));
+  const access = new OnlineAccess(memoryOnlineStore(), true, request as typeof fetch, ' AQ.default-key_123 ');
+  await access.load();
+  expect(access.snapshot()).toMatchObject({ hasKey: true, defaultKey: true, savedKey: false, maskedKey: 'AQ.d…123', consent: true, enabled: true });
+  expect(access.available()).toBe(true);
+  await access.setEnabled(false);
+  expect(access.reason()).toBe('disabled');
+  const restored = new OnlineAccess({ read: async () => ({ apiKey: '', consent: true, enabled: false }), write: async () => {} }, true, request as typeof fetch, 'AQ.default-key_123');
+  await restored.load(); expect(restored.reason()).toBe('disabled');
+  await access.setEnabled(true);
+  expect(access.available()).toBe(true);
+  await access.checkKey();
+  await access.saveKey('AQ.saved.key-456');
+  expect(access.snapshot()).toMatchObject({ defaultKey: false, savedKey: true });
+  await access.removeKey();
+  expect(access.snapshot()).toMatchObject({ hasKey: true, defaultKey: true, savedKey: false, enabled: true });
+  await access.checkKey();
+});
+
+it('calls the global fetch unbound so browsers do not throw Illegal invocation', async () => {
+  const seen: unknown[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = function (this: unknown) { seen.push(this); return Promise.resolve(new Response('{}')); } as typeof fetch;
+  try {
+    const access = new OnlineAccess(memoryOnlineStore(), true, undefined, 'AQ.default-key_123');
+    await access.setEnabled(true, true);
+    await access.checkKey();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).not.toBe(access);
+  } finally { globalThis.fetch = original; }
+});

@@ -23,6 +23,17 @@ it('chooses a weight candidate and immediately solves again on the solution stag
   expect(next.problemPhotos).toEqual([photo]); expect(s).toEqual(before);
 });
 
+it('confirms every pending value at once only from the solution stage', async () => {
+  const s = start(await reading([{ item: 'e1.w', candidates: [3, 8] }, { item: 'e2.w', candidates: [2, 4] }]));
+  const chosen = reduce(s, { type: 'assumption_choose', item: 'e1.w', value: 8 });
+  const all = reduce(chosen, { type: 'assumption_confirm_all' });
+  expect(all).toMatchObject({ stage: 'solution', specConfirmed: true, assumed: [] });
+  expect(all.spec).toEqual(chosen.spec); expect(all.solution).toEqual(chosen.solution);
+  expect(reduce(all, { type: 'work_capture', source: 'photo' }).stage).toBe('work_capture');
+  const reading2 = { ...s, stage: 'problem_reading' as const };
+  expect(reduce(reading2, { type: 'assumption_confirm_all' })).toBe(reading2);
+});
+
 it('blocks every work path until each pending value has been individually confirmed', async () => {
   let s = start(await reading([{ item: 'e1.w', candidates: [3, 8] }, { item: 'e2.w', candidates: [2, 4] }]));
   const gradeWork = vi.fn(), ops = { solve, gradeWork };
