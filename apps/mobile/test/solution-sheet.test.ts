@@ -129,7 +129,7 @@ it('keeps the required order, default final highlight, expandable step text and 
   expect(html.indexOf('class="graph-card"')).toBeLessThan(html.indexOf('class="solution-steps"'));
   expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/\be\d+\b|\bv\d+\b|task\./);
   const css = readFileSync(new URL('../src/solution.css', import.meta.url), 'utf8');
-  expect(css).toContain('height: 230px'); expect(css).toContain('top: 150px');
+  expect(css).toContain('inset: var(--strip-top) 0 auto'); expect(css).toContain('object-position: top center'); expect(css).toContain('top: 150px');
   expect(css).toContain('white-space: pre-wrap; overflow-wrap: anywhere');
   expect(css).toContain('@media (prefers-reduced-motion: reduce)');
   expect(css).toContain('animation: none; transition: none;');

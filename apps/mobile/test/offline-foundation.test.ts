@@ -89,3 +89,15 @@ it('tolerates missing or blocked localStorage reads and writes', () => {
   vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } });
   expect(readDeveloperMode()).toBe(false); expect(() => writeDeveloperMode(true)).not.toThrow();
 });
+
+it('names the handwriting reader only when its files are ready', async () => {
+  const { readyHandwritingModel } = await import('../src/handwriting-model.js');
+  const state = (model: 'h' | 'h2', ready: boolean) => ({ model, ready, downloadedBytes: ready ? 1 : 0 }) as never;
+  expect(readyHandwritingModel([])).toBeNull();
+  expect(readyHandwritingModel([state('h2', false), state('h', false)])).toBeNull();
+  expect(readyHandwritingModel([state('h2', false), state('h', true)])).toBe('h');
+  expect(readyHandwritingModel([state('h2', true), state('h', true)])).toBe('h2');
+  expect(settingsVi.activeReader(null)).not.toContain('Đang dùng');
+  const settings = renderToStaticMarkup(createElement(SettingsScreen, { onNavigate: noop, onBenchmark: noop }));
+  expect(settings).toContain(settingsVi.activeReader(null));
+});

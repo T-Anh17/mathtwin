@@ -18,10 +18,12 @@
 .solution-screen { position: relative; height: 100dvh; min-height: 400px; overflow: hidden; background: var(--camera); font-size: 15px; }
 .product-app:has(.solution-screen), .product-app:has(.cam) { padding: 0; }
 .resumed-overlay { position: absolute; z-index: 3; top: 100px; left: 12px; right: 12px; margin: 0; pointer-events: none; }
-.solution-screen .photo-strip { position: absolute; inset: 0 0 auto; height: 230px; display: flex; overflow: hidden; }
+.solution-screen { --strip-top: calc(max(44px, calc(env(safe-area-inset-top) + 12px)) + 48px); }
+/* The photo starts below the back button so its top lines (the question) stay readable. */
+.solution-screen .photo-strip { position: absolute; inset: var(--strip-top) 0 auto; height: max(120px, calc(min(300px, 45dvh) - var(--strip-top))); display: flex; overflow: hidden; }
 .photo-strip > button { min-width: 0; flex: 1; border: 0; padding: 0; background: var(--camera); cursor: zoom-in; }
-.photo-strip img { width: 100%; height: 100%; object-fit: cover; }
-.solution-screen .scrim { position: absolute; z-index: 2; inset: 0 0 auto; height: 120px; background: linear-gradient(rgb(8 12 26 / .7), transparent); pointer-events: none; }
+.photo-strip img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+.solution-screen .scrim { position: absolute; z-index: 2; inset: 0 0 auto; height: 72px; background: linear-gradient(rgb(8 12 26 / .45), transparent); pointer-events: none; }
 .solution-screen .cam-top .icon-btn { background: var(--camera); color: #fff; }
 .solution-screen > .sheet { z-index: 6; top: 150px; padding: 0; gap: 0; transition: top 220ms cubic-bezier(.2,.8,.2,1); animation: solution-sheet-up 220ms cubic-bezier(.2,.8,.2,1); }
 .solution-screen > .sheet[data-snap="0"] { top: max(8px, env(safe-area-inset-top)); }

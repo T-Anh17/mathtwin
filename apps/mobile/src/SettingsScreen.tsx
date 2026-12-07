@@ -8,7 +8,7 @@ import type { MobilePlugin, Model, ModelState } from './contracts.js';
 import type { Tab } from './product-types.js';
 import type { StorageUsage } from './flow/store.js';
 import './settings.css';
-import { preferredHandwritingModel } from './handwriting-model.js';
+import { readyHandwritingModel } from './handwriting-model.js';
 import { OnlineSettings } from './OnlineSettings.js';
 import type { OnlineAccess } from './online-access.js';
 
@@ -51,7 +51,7 @@ export function SettingsScreen({ onNavigate, onBenchmark, onDemo, onResume, mode
     <section className="settings-section"><h2 className="section-title">{m.models}</h2><p>{m.downloadNote}</p>
     {developerMode && <label className="settings-toggle"><input type="checkbox" checked={problemReaderEnabled} disabled={disabled || !onProblemReaderEnabled}
       onChange={(event) => onProblemReaderEnabled?.(event.target.checked)}/>{m.enableProblemReader}</label>}
-    <p>{m.activeReader(preferredHandwritingModel(models))}</p>
+    <p>{m.activeReader(readyHandwritingModel(models))}</p>
     {(['h2', ...(developerMode || models.some((s) => s.model === 'h' && s.downloadedBytes > 0) ? ['h'] as const : []),
       ...(developerMode && problemReaderEnabled ? ['b'] as const : [])] as const).map((model) => {
       const files = manifest.files.filter((f) => f.model === model), bytes = files.reduce((n, f) => n + f.bytes, 0);

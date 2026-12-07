@@ -3,7 +3,9 @@ export const settingsVi = {
   resumeGrading: 'Quay lại bài đang chấm',
   models: 'Bộ đọc trên máy', b: 'B · Qwen3-VL-2B · đọc ảnh đề', h: 'Đọc chữ viết tay',
   h2: 'Đọc chữ viết tay', hFallback: 'Đọc chữ viết tay · h dự phòng',
-  activeReader: (model: 'h' | 'h2') => `Ưu tiên h2 khi đã kiểm tra đủ tệp; dùng h dự phòng. Bộ đọc hiện chọn: ${model}.`,
+  activeReader: (model: 'h' | 'h2' | null) => model === 'h2' ? 'Đang dùng bộ đọc chữ viết tay h2.'
+    : model === 'h' ? 'Đang dùng bộ đọc dự phòng h. Tải h2 để đọc chữ viết tay tốt hơn.'
+    : 'Chưa có bộ đọc chữ viết tay trên máy. Tải hoặc nhập h2 bên dưới.',
   h2Distribution: 'Nhập các tệp h2 đã chép vào máy hoặc bấm Tải khi địa chỉ GitHub Releases đã được cấu hình.',
   copyFiles: 'Hướng dẫn chép tệp',
   importPath: (model: string) => `Chép các tệp vào Android/data/vn.mathtwin.app/files/import/${model}/ rồi bấm Nhập từ bộ nhớ máy.`,
